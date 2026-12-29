@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from voiceguard.voip.stream_processor import StreamProcessor, _resample_linear
 from voiceguard.voip.twilio_bridge import TwilioStreamHandler, ulaw_decode
@@ -67,6 +68,17 @@ def test_resample_preserves_constant():
     np.testing.assert_allclose(out, 0.5, atol=1e-5)
 
 
+@pytest.fixture
+def fixed_verdict(monkeypatch):
+    """The buffering tests below push plain zeros, so they need a detector that always answers."""
+    monkeypatch.setattr(StreamProcessor, "_run_detection", lambda self, audio: ("real", 0.9, "x"))
+
+
+def test_stream_processor_silence_gives_no_verdict():
+    sp = StreamProcessor(input_sr=16000, target_sr=16000)
+    assert sp.push(np.zeros(4 * 16000, dtype=np.float32)) is None
+
+
 # ── StreamProcessor ─────────────────────────────────────────────────────────────
 
 
@@ -77,7 +89,7 @@ def test_stream_processor_no_result_on_short_push():
     assert result is None
 
 
-def test_stream_processor_result_on_full_window():
+def test_stream_processor_result_on_full_window(fixed_verdict):
     sp = StreamProcessor(input_sr=8000, target_sr=16000, window_s=3.0, hop_s=1.0)
     # 3s @ 8kHz = 24000 samples
     audio = np.zeros(24000, dtype=np.float32)
@@ -88,7 +100,7 @@ def test_stream_processor_result_on_full_window():
     assert "window_id" in result
 
 
-def test_stream_processor_window_id_increments():
+def test_stream_processor_window_id_increments(fixed_verdict):
     sp = StreamProcessor(input_sr=8000, target_sr=16000, window_s=3.0, hop_s=1.0)
     # Push 6 seconds to get 2 windows (3s window, 1s hop)
     audio = np.zeros(48000, dtype=np.float32)
@@ -113,7 +125,7 @@ def test_stream_processor_reset():
     assert sp._window_id == 0
 
 
-def test_stream_processor_final_verdict_stops_scoring():
+def test_stream_processor_final_verdict_stops_scoring(fixed_verdict):
     sp = StreamProcessor(input_sr=16000, target_sr=16000, score_cap_s=4.0)
     first = sp.push(np.zeros(3 * 16000, dtype=np.float32))  # 3s → first verdict, below cap
     assert first is not None and first["final"] is False
@@ -122,7 +134,7 @@ def test_stream_processor_final_verdict_stops_scoring():
     assert sp.push(np.zeros(3 * 16000, dtype=np.float32)) is None  # frozen — no more results
 
 
-def test_stream_processor_confidence_range():
+def test_stream_processor_confidence_range(fixed_verdict):
     sp = StreamProcessor(input_sr=8000, target_sr=16000, window_s=3.0, hop_s=1.0)
     audio = np.zeros(24000, dtype=np.float32)
     result = sp.push(audio)

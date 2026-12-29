@@ -128,6 +128,9 @@ export class LiveMicStream {
       } else if (e.code === 1008) {
         this.handlers.onStatus('error')
         this.handlers.onError('Stream rejected — log in again and retry.')
+      } else if (e.code === 1011) {
+        this.handlers.onStatus('error')
+        this.handlers.onError(e.reason || 'The server could not analyse this audio — no verdict.')
       } else {
         this.handlers.onStatus('closed')
       }

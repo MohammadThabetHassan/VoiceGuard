@@ -249,6 +249,18 @@ def test_ws_stream_first_message_bad_token_closed_1008():
             assert exc.value.code == 1008
 
 
+def test_ws_stream_without_detector_gives_no_verdict():
+    with TestClient(app) as client:
+        token = _sync_token(client)
+        with client.websocket_connect("/ws/stream") as ws:
+            ws.send_text(json.dumps({"token": token}))
+            assert ws.receive_json() == {"type": "auth_ok"}
+            ws.send_bytes((np.random.randn(4 * 16000) * 3000).astype(np.int16).tobytes())
+            with pytest.raises(WebSocketDisconnect) as exc:
+                ws.receive_json()
+            assert exc.value.code == 1011
+
+
 def test_ws_stream_query_token_still_accepted():
     """Deprecated ?token= path stays working for old clients."""
     with TestClient(app) as client:

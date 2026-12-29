@@ -33,6 +33,20 @@ def test_resolve_path_classical_finds_pkl(tmp_path, monkeypatch):
     assert r._resolve_path("classical") == ckpt
 
 
+def test_wrong_checkpoint_is_rejected(tmp_path, monkeypatch):
+    """A file whose weights do not match the model must not load as random weights."""
+    import torch
+
+    wrong = tmp_path / "model_best.pt"
+    torch.save({"model_state": {"not.a.real.layer": torch.zeros(3)}}, wrong)
+    monkeypatch.setenv("DSFNET_MODEL_PATH", str(wrong))
+    assert reg_mod.ModelRegistry().load("dsfnet") is None
+
+
+def test_hub_model_is_available_only_once_loaded():
+    assert reg_mod.ModelRegistry().status()["wav2vec2_spoof"]["available"] is False
+
+
 @pytest.mark.asyncio
 async def test_pdpl_auto_delete_clears_registry(tmp_path):
     """After auto-delete runs, the timing registry entry must be gone (no leak)."""

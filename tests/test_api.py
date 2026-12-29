@@ -121,13 +121,19 @@ async def test_detect_model_field(auth_client, wav_bytes):
 
 
 @pytest.mark.asyncio
-async def test_detect_model_without_checkpoint(auth_client, wav_bytes):
+@pytest.mark.parametrize("endpoint", ["/detect", "/explain"])
+@pytest.mark.parametrize("model", ["classical", "wav2vec2_spoof", "dsfnet", "xls_r_aasist"])
+async def test_missing_detector_is_503_not_real(
+    auth_client, wav_bytes, monkeypatch, endpoint, model
+):
+    from voiceguard.api.main import registry
+
+    monkeypatch.setitem(registry._cache, "classical", None)
     resp = await auth_client.post(
-        "/detect",
-        files={"file": ("test.wav", wav_bytes, "audio/wav")},
-        params={"model": "dsfnet"},
+        endpoint, files={"file": ("test.wav", wav_bytes, "audio/wav")}, params={"model": model}
     )
     assert resp.status_code == 503
+    assert "nothing was analysed" in resp.json()["detail"]
 
 
 # ── Health test ────────────────────────────────────────────────────────────────
@@ -359,6 +365,19 @@ async def test_detect_long_clip_windows(auth_client, monkeypatch):
     data = resp.json()
     assert data["windows_analyzed"] == 1  # one full-clip pass, no sliding windows
     assert data["label"] == "fake"
+
+
+def test_only_very_quiet_recordings_are_raised():
+    """Quiet audio reads as fake, so it is turned up; normal audio must reach the
+    detector untouched, because its scores depend on volume."""
+    import torch
+
+    from voiceguard.api.main import _raise_if_quiet
+
+    wav = torch.sin(torch.arange(48000) / 20.0)
+    assert _raise_if_quiet(wav * 0.01).abs().max().item() == pytest.approx(0.5, abs=1e-3)
+    assert torch.equal(_raise_if_quiet(wav * 0.2), wav * 0.2)
+    assert torch.equal(_raise_if_quiet(wav * 0), wav * 0)
 
 
 # ── /token brute-force rate limit (P0-6) ────────────────────────────────────────

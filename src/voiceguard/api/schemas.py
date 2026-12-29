@@ -163,7 +163,7 @@ class StreamDetectionEvent(BaseModel):
     label: str
     confidence: float
     model: str | None = Field(
-        None, description="Which detector scored the window: xls_r_aasist | classical | stub"
+        None, description="Which detector scored the window: xls_r_aasist | wav2vec2_spoof"
     )
     final: bool = Field(
         False,

@@ -6,6 +6,7 @@ import logging
 import os
 
 import numpy as np
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,13 @@ class StreamProcessor:
         # Coalesce overdue milestones: score the freshest prefix once instead of
         # replaying every stale hop boundary after a burst or a slow pass.
         scored_to = min(self._received, self._buffered)
-        label, confidence, model = self._run_detection(self._buffer[:scored_to])
+        try:
+            label, confidence, model = self._run_detection(self._buffer[:scored_to])
+        except HTTPException as exc:
+            if exc.status_code != 422:
+                raise
+            self._next_score_at = self._received + self._hop_samples  # no speech yet
+            return None
         self._final = scored_to >= self._cap_samples
         result = {
             "window_id": self._window_id,
@@ -98,41 +105,10 @@ class StreamProcessor:
         return result
 
     def _run_detection(self, audio: np.ndarray) -> tuple[str, float, str]:
-        """Score the call prefix, returning (label, confidence, model). `model` names
-        which detector actually scored it ("xls_r_aasist" | "classical" | "stub") so
-        callers know what produced the verdict and fallbacks are visible in logs."""
-        # Preferred: SSL production detector (same model as /detect and /ws/stream).
-        try:
-            import torch
+        """Score the call prefix with the same code as /ws/stream: (label, confidence, model)."""
+        from voiceguard.api.main import _detect_ssl_array
 
-            from voiceguard.models.registry import registry
-
-            model = registry.load("xls_r_aasist")
-            if model is not None:
-                wav = torch.as_tensor(audio, dtype=torch.float32).reshape(1, -1)
-                with torch.no_grad():
-                    probs = torch.softmax(model(wav), dim=-1)[0]
-                fake_p = float(probs[1])
-                if fake_p >= 0.5:
-                    return "fake", fake_p, "xls_r_aasist"
-                return "real", float(probs[0]), "xls_r_aasist"
-        except Exception:
-            logger.warning("stream: SSL detection failed, falling back to classical", exc_info=True)
-        # Fallback: classical detector (stub if no trained model is present).
-        try:
-            from voiceguard.features.extractor import extract_features
-            from voiceguard.models.classical import ClassicalDetector
-
-            features = extract_features(audio, self.target_sr)
-            detector = ClassicalDetector()
-            if detector._clf is None:
-                logger.info("stream: no trained detector, returning neutral stub verdict")
-                return "real", 0.5, "stub"
-            label, confidence = detector.predict_features(features)
-            return label, confidence, "classical"
-        except Exception:
-            logger.warning("stream: classical detection failed, returning stub", exc_info=True)
-            return "real", 0.5, "stub"
+        return _detect_ssl_array(audio, self.target_sr)
 
     def reset(self) -> None:
         """Clear all state (call when a new call starts)."""
