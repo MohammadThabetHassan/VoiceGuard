@@ -10,9 +10,12 @@ import base64
 import json
 
 import numpy as np
+import pytest
+import torch
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from voiceguard.api.main import app
+from voiceguard.api.main import app, registry
 from voiceguard.voip.twilio_bridge import _ULAW_TABLE
 
 CALL_SID = "CAtest0000000000000000000000000000"
@@ -36,24 +39,31 @@ def _media_frames(seconds: float = 4.0, sr: int = 8000, frame: int = 160):
         yield base64.b64encode(ulaw_encode(pcm[i : i + frame])).decode()
 
 
-def test_twilio_stream_emits_detection():
+def _start_call(ws):
+    ws.send_text(
+        json.dumps({"event": "start", "start": {"streamSid": STREAM_SID, "callSid": CALL_SID}})
+    )
+    for payload in _media_frames():
+        ws.send_text(json.dumps({"event": "media", "media": {"payload": payload}}))
+
+
+def test_twilio_stream_without_detector_gives_no_verdict():
+    """No detector on the server: the call is closed with an error, never called 'real'."""
+    with TestClient(app).websocket_connect("/twilio/stream") as ws:
+        _start_call(ws)
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+    assert exc.value.code == 1011
+
+
+def test_twilio_stream_emits_detection(monkeypatch):
+    monkeypatch.setitem(
+        registry._cache, "xls_r_aasist", lambda x: torch.tensor([[0.0, 6.0]] * len(x))
+    )
     client = TestClient(app)
     with client.websocket_connect("/twilio/stream") as ws:
         ws.send_text(json.dumps({"event": "connected"}))
-        ws.send_text(
-            json.dumps(
-                {
-                    "event": "start",
-                    "start": {"streamSid": STREAM_SID, "callSid": CALL_SID},
-                }
-            )
-        )
-        for payload in _media_frames():
-            ws.send_text(
-                json.dumps(
-                    {"event": "media", "media": {"payload": payload}, "streamSid": STREAM_SID}
-                )
-            )
+        _start_call(ws)
         # After ~4 s of audio, at least one 3 s window must have been scored.
         evt = ws.receive_json()
         ws.send_text(json.dumps({"event": "stop", "streamSid": STREAM_SID}))
@@ -64,6 +74,7 @@ def test_twilio_stream_emits_detection():
     d = detections[0]
     assert d["event"] == "detection"
     assert d["streamSid"] == STREAM_SID
-    assert d["label"] in {"real", "fake"}
+    assert d["label"] == "fake"
+    assert d["model"] == "xls_r_aasist"
     assert 0.0 <= d["confidence"] <= 1.0
     assert "window_id" in d

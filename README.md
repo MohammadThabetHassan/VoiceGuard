@@ -43,7 +43,7 @@ classical baseline was accepted at **IEEE SM2026**.
 
 ## ✨ Features
 
-- 🛡️ **Detection** — production **XLS-R-300M + AASIST** model (official ASVspoof 2021 LA eval EER **2.84%**, v9c) that *also* catches modern voice clones and premium TTS, with DSFNet, Wav2Vec2/WavLM, and a classical XGBoost baseline all selectable. An input-quality guard rejects silent / too-short clips instead of guessing.
+- 🛡️ **Detection** — production **XLS-R-300M + AASIST** model (official ASVspoof 2021 LA eval EER **2.84%**, v9c) that *also* catches modern English voice clones and premium TTS, with DSFNet, Wav2Vec2/WavLM, and a classical XGBoost baseline all selectable. An input-quality guard rejects silent / too-short clips instead of guessing.
 - 🌍 **Real-world robustness** — hardened against out-of-distribution TTS engines and noisy / telephony / short audio, with the limits *measured and documented*, not hidden (see [Results](#-results)).
 - 🎙️ **Live microphone streaming** — the web app's **Live tab** streams your mic over WebSocket and shows a live real/fake verdict that re-scores the session from its start as more audio arrives (first verdict at 3s; see [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for why not sliding windows).
 - 🔍 **Explainability** — occlusion attribution (each time segment is silenced in turn and the clip re-scored) shows *which moments* drove the verdict. For the production model this covers the first 3 s in 6 segments (forward-only, so it takes seconds rather than minutes on CPU); an Integrated-Gradients implementation lives in `voiceguard.xai.ssl_explain` but is not wired to the API.
@@ -73,11 +73,19 @@ for deployment because it is blind to modern voice clones.
 | Benchmark | Result |
 |-----------|--------|
 | **Official ASVspoof 2021 LA eval** (181,566 trials) | **2.84% EER** [95% CI 2.67–3.02] |
-| Real-audio pass rate (held-out, speaker/text-disjoint) | **96%** |
-| Kokoro voice-clone detection (held-out, 100/family) | **100%** |
-| XTTS v2 voice-clone detection | **100%** |
-| IndexTTS-2 voice-clone detection | **97%** |
-| **ElevenLabs-v3** — engine *never seen* in training | **95.8%** |
+| Real English voices passed (held-out, 100 clips) ¹ | **96%** |
+| IndexTTS-2 voice clones caught (100 clips) | **97%** |
+| XTTS v2 voice clones caught (100 clips) | **90%** on whole clips, as the API scores them; 100% on 3 s crops |
+| Kokoro caught | 8 of 8 clips |
+| ElevenLabs-v3 caught (120 clips, 3 s crops) ¹ ² | **95.8%** |
+| Real everyday English recordings (FLEURS, 100 clips) | 32 of 40 passed; the other 60 refused as too quiet |
+| Real Arabic speakers passed (FLEURS `ar_eg`, 80 clips) | 76 of 80 |
+| **Arabic AI voices caught** | **weak: 29 of 40 (Piper), 3 of 40 (MMS)**; the same Piper engine in English: 40 of 40 |
+
+¹ These clips also chose the checkpoint, so the figure is probably optimistic.
+² ElevenLabs-v3 was not in training, but two older ElevenLabs voices were.
+How each row was measured: [`docs/RESULTS.md`](docs/RESULTS.md). Where the detector
+fails: [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
 
 | Edge & provenance | Result |
 |-------------------|--------|
@@ -91,7 +99,7 @@ for deployment because it is blind to modern voice clones.
 
 | Model | EER (eval) | EER (full-pool) | Catches clones | Catches premium TTS | Role |
 |-------|:----------:|:---------------:|:--------------:|:-------------------:|------|
-| **XLS-R + AASIST — v9c** | **2.84%** | 8.21% | ✓ all ≥97% | ✓ ElevenLabs 96% | 🏆 **deployed** |
+| **XLS-R + AASIST — v9c** | **2.84%** | 8.21% | ✓ all ≥97% (3 s crops) | ✓ ElevenLabs 96% | 🏆 **deployed** |
 | XLS-R + AASIST — v7 | 3.38% | 8.60% | ✓ all ≥96.7% | ✗ (85%) | previous production |
 | XLS-R + AASIST (Kokoro-parent) | 2.61% | 8.21% | ✗ | ✗ | EER-only headline |
 | XLS-R + AASIST — v8 | 2.49% | 9.91% | ✗ (Kokoro 62.5%) | — | lowest official EER |
@@ -166,7 +174,7 @@ VoiceGuard/
 ├── integrations/iped/     # IPED digital-forensics pipeline add-on
 ├── deploy/                # Nginx + systemd deployment scripts, demo recorder
 ├── docs/                  # results, protocols, limitations, reproducibility
-└── tests/                 # 147 tests (pytest)
+└── tests/                 # 172 tests (pytest)
 ```
 
 </details>
@@ -190,12 +198,13 @@ cd frontend && npm ci && npm run dev
 ```
 
 The production detector (`xls_r_aasist`) needs a ~1.2 GB checkpoint (not in git);
-without it, set `model=classical` or point `XLS_R_AASIST_PATH` at the checkpoint.
+point `XLS_R_AASIST_PATH` at it. `model=classical` needs its own model file
+(`CLASSICAL_MODEL_PATH`). A detector whose file is missing answers 503 and gives no verdict.
 
 **Docker Compose:** `docker compose up --build` serves everything on `http://localhost`,
 mounts `./checkpoints` into the backend (drop the checkpoint at
-`checkpoints/xls_r_aasist/model_best.pt` or export `XLS_R_AASIST_PATH`), and falls
-back to the classical baseline when no checkpoint is present.
+`checkpoints/xls_r_aasist/model_best.pt` or export `XLS_R_AASIST_PATH`). Without a
+checkpoint, detection answers 503.
 Self-hosted deployment (Nginx + systemd) is scripted in [`deploy/`](deploy/).
 
 ### Three ways to run it
@@ -244,7 +253,7 @@ production unless `TWILIO_AUTH_TOKEN` is configured)
 
 ## 🧪 Testing & quality
 
-**147 tests** across 17 modules — API auth & security hardening, watermark round-trip,
+**172 tests** across 17 modules — API auth & security hardening, watermark round-trip,
 C2PA signing, forensics chain-of-custody, XAI, adversarial robustness, RawBoost
 augmentation, and a simulated Twilio call stream. CI runs the suite plus `ruff`
 (lint + format) and `bandit` (security static analysis) on every push.
@@ -283,6 +292,7 @@ ruff check src/ tests/
 - [ ] Permanent hosted demo (live via Cloudflare Tunnel from June 2026; currently offline)
 - [x] Premium-TTS (ElevenLabs) hardening with a real-pass safety gate (v9c deployed: 95.8% held-out ElevenLabs-v3, 96% real-pass; see [Results](#-results))
 - [ ] Backbone adversarial fine-tuning for true PGD robustness
+- [ ] Arabic: retrain with Arabic AI voices, random lead-ins and random volume (see [Results](#-results))
 - [ ] GADC (Gulf-Arabic Deepfake Corpus) + human perception study
 
 ## 🤝 Contributing

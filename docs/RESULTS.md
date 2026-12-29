@@ -30,12 +30,14 @@ Metrics: F1 ≈ 0.96, ROC-AUC ≈ 0.97. minDCF uses the corrected estimator
 **v9c is deployed**: it recovers most of v7's EER gap *and* catches every modern clone
 family plus premium TTS.
 
-## Held-out clone detection (speaker/text-disjoint, 100/family)
+## Held-out clone detection (speaker/text-disjoint, first 3 s of each clip)
+
+100 clips each for real, XTTS v2 and IndexTTS-2; 120 for ElevenLabs-v3; 8 for Kokoro.
 
 | Family | v9c (deployed) | v7 (prior) |
 |--------|:--------------:|:----------:|
 | real-pass | 96% | 97% |
-| Kokoro-82M | 100% | 100% |
+| Kokoro-82M | 8 of 8 | 8 of 8 |
 | XTTS v2 | 100% | 100% |
 | IndexTTS-2 | 97% | 96% |
 | ElevenLabs-v3 (OOD premium) | 96% | 85% |
@@ -48,9 +50,35 @@ ElevenLabs-v3 evaluation, rounded; the README Results table gives the unrounded
 **95.8%** (first recorded in commit `b394e62`, "unseen ElevenLabs-v3 95.8%").
 `scripts/clone_score_distributions.py` scores only the real / XTTS / IndexTTS-2
 families, and the per-clip ElevenLabs-v3 scores are not committed, so this row
-cannot yet be regenerated from the repository. Its clip count is not recorded
-either (95.8% is not a whole number of clips out of 100, so the "100/family" in
-the heading may not apply to this row).
+cannot yet be regenerated from the repository. The training
+log records 120 clips.
+
+**How far these numbers can be trusted.** The real and ElevenLabs-v3 clips also chose
+the checkpoint: training kept the epoch with the best `min(real-pass, ElevenLabs-v3)`,
+and only 1 of 8 epochs passed the gate (real-pass was 74–85% in the others). They are
+therefore selection results and probably optimistic. ElevenLabs-v3 itself was not in
+training, but two older ElevenLabs voices were (Turbo v2.5 and v2 Multilingual).
+
+## As the API scores it (whole clips, measured 2026-12-29)
+
+`/detect` scores the whole clip, not a 3 s crop. v9c through that code path:
+
+| Set | Right |
+|-----|:-----:|
+| Held-out real | 96 of 100 |
+| Held-out XTTS v2 | 90 of 100 |
+| Held-out IndexTTS-2 | 97 of 100 |
+| Held-out Kokoro | 8 of 8 |
+| Clones not used before (38 IndexTTS-2, 20 Kokoro, 14 XTTS) | 70 of 72 |
+| Real, audiobook readers never trained on (LibriSpeech test-clean) | 59 of 60 |
+| Real, everyday English recordings (FLEURS `en_us`) | 32 of 40 scored; 60 more refused as too quiet |
+| Real Arabic speakers (FLEURS `ar_eg`, read standard Arabic) | 76 of 80 |
+| Arabic AI voice, Piper `ar_JO-kareem` | 29 of 40 |
+| Arabic AI voice, `facebook/mms-tts-ara` | 3 of 40 |
+| English AI voice, Piper `en_US-ryan` (control) | 40 of 40 |
+
+Scoring only 3 s caught slightly more clones but called more real people fake on
+recordings not used before (12 against 8 of 100, volume levelled), so whole clips stay.
 
 ## SM2026 classical baseline
 

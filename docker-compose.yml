@@ -11,8 +11,8 @@ services:
       - SECRET_KEY=${SECRET_KEY:-dev-secret-changeme-in-production}
       - VG_ENV=${VG_ENV:-development}
       - PDPL_MAX_AGE_SECONDS=${PDPL_MAX_AGE_SECONDS:-60}
-      # Point at a checkpoint inside the mounted ./checkpoints volume to serve
-      # the real model; unset, the API falls back to ?model=classical only.
+      # Point at a checkpoint inside the mounted ./checkpoints volume. Without one,
+      # detection answers 503 instead of guessing.
       - XLS_R_AASIST_PATH=${XLS_R_AASIST_PATH:-}
       - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
     volumes:

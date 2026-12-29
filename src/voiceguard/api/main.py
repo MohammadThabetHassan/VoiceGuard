@@ -321,23 +321,26 @@ def _read_audio(path: str) -> tuple[np.ndarray, int]:
     return np.ascontiguousarray(data, dtype=np.float32), sr
 
 
+def _require_detector(key: str):
+    """The loaded detector, or 503: with no detector there must be no verdict."""
+    detector = registry.load(key)
+    if detector is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Detector '{key}' is not available on this server; nothing was analysed.",
+        )
+    return detector
+
+
 def _detect_classical(path: str) -> tuple[str, float]:
     """Run classical detection. Returns (label, confidence).
 
     Loads via soundfile so MP3/FLAC (not just WAV) are supported, matching the
     formats the API advertises.
     """
-    from voiceguard.features.extractor import extract_features
-
     data, sr = _read_audio(path)
     mx = np.max(np.abs(data)) + 1e-8
-    data = (data / mx).astype(np.float32)
-    features = extract_features(data, sr)
-
-    detector = registry.load("classical")
-    if detector is None:
-        return "real", 0.5
-    return detector.predict_features(features)
+    return _detect_classical_array((data / mx).astype(np.float32), sr)
 
 
 # SSL models take (B, T); CNN models (DSFNet/AASIST) take (B, 1, T).
@@ -363,7 +366,9 @@ def _score_seconds_env(name: str, default: float) -> float:
     return max(value, _WIN / 16000)
 
 
-# Longest audio scored in the single forward pass (memory/latency bound on CPU).
+# Longest audio scored in the single forward pass (memory/latency bound on CPU). Scoring
+# only the 3 s the detector was trained on catches a few more clones but calls more real
+# people fake (12 against 8 of 100 unseen recordings).
 _SCORE_MAX_S = _score_seconds_env("VG_SCORE_SECONDS", 60.0)
 
 
@@ -413,22 +418,37 @@ def _model_device(model) -> str:
     return dev
 
 
-def _ssl_fake_prob(model, wav, model_key: str) -> float:
-    """One forward pass over `wav` (1, T) from its natural start; returns fake-prob.
+def _raise_if_quiet(wav):
+    """Bring a recording that peaks below 0.1 up to a normal level; leave others alone.
 
-    The SSL detector is only reliable on a recording scored *as recorded, from
-    its start*: real audio opens with ambient lead-in while TTS starts mid-speech,
-    and chunks cut from the middle of an utterance read as synthetic regardless
-    of content (measured on the held-out set — sliding-window aggregations, max
-    and mean alike, therefore flag real recordings as fake). Prepending silence
-    is no fix either: it flips real fakes toward "real". So: single pass, capped
-    at VG_SCORE_SECONDS; non-SSL research models keep their validated 3s crop.
+    The detector never saw such quiet audio in training and reads it as fake: of 54 real
+    recordings at this level it passed 25 as they were and 49 once raised.
+    shortcut: only quiet input. The detector also reads volume at normal levels (XTTS
+    clips turned down to half are missed more often), and levelling everything made that
+    worse; upgrade by retraining with random gain.
+    """
+    peak = float(wav.abs().max())
+    return wav * (0.5 / peak) if 0 < peak < 0.1 else wav
+
+
+def _ssl_fake_prob(model, wav, model_key: str) -> float:
+    """One forward pass over `wav` (1, T); returns fake-prob.
+
+    `wav` must start where the recording starts: real audio opens with ambient lead-in
+    while TTS starts mid-speech, and chunks cut from the middle of an utterance read as
+    synthetic whatever they contain (so no sliding windows). Cutting the quiet lead-in
+    has the same effect: it made 44 of 90 real voices read as fake.
+
+    Very quiet recordings are turned up first (see _raise_if_quiet). The non-SSL
+    research models get their raw fixed 3 s, as trained.
     """
     import torch
 
     device = _model_device(model)  # move to GPU once (cached), else CPU
-    w = wav[..., : int(_SCORE_MAX_S * 16000)].squeeze(0)
-    if model_key not in _SSL_KEYS:
+    w = wav.squeeze(0)
+    if model_key in _SSL_KEYS:
+        w = _raise_if_quiet(w)
+    else:
         w = w[..., :_WIN]  # research CNNs are fixed-length 3s models
     if w.shape[-1] < _WIN:
         w = torch.nn.functional.pad(w, (0, _WIN - w.shape[-1]))
@@ -439,27 +459,14 @@ def _ssl_fake_prob(model, wav, model_key: str) -> float:
 
 
 def _detect_ssl_tensor(wav, model_key: str) -> tuple[str, float, float]:
-    """Single-pass SSL detection on the clip from its natural start.
+    """Score `wav` (1, T) from its start in one pass, up to VG_SCORE_SECONDS.
 
-    Returns (label, confidence, seconds_analyzed). Earlier sliding-window
-    aggregations (max, then mean) both misclassified real recordings because
-    mid-utterance windows are out-of-distribution for the detector; the whole
-    clip in one pass matches the regime the model's official EER and held-out
-    real-pass were validated under. seconds_analyzed = min(duration,
-    VG_SCORE_SECONDS) so callers and forensic reports can disclose truncation.
+    Returns (label, confidence, seconds_analyzed), so callers and forensic reports can
+    disclose how much of the recording the verdict covers.
     """
-    model = registry.load(model_key)
-    if model is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Model '{model_key}' checkpoint not found. Set {model_key.upper()}_PATH.",
-        )
-    # Guard the region that will actually be scored, not the whole clip — a long
-    # recording with a near-silent first VG_SCORE_SECONDS must 422, not let the
-    # model confidently call silence "fake".
     scored = wav[..., : int(_SCORE_MAX_S * 16000)]
-    _guard_audio_quality(scored)
-    fake_prob = _ssl_fake_prob(model, wav, model_key)
+    _guard_audio_quality(scored)  # the part being scored, not the whole clip
+    fake_prob = _ssl_fake_prob(_require_detector(model_key), scored, model_key)
     label = "fake" if fake_prob >= 0.5 else "real"
     confidence = fake_prob if label == "fake" else 1.0 - fake_prob
     return label, round(confidence, 4), round(scored.shape[-1] / 16000, 2)
@@ -579,10 +586,7 @@ def _detect_hf_array(
     audio: np.ndarray, sr: int, model_key: str = "wav2vec2_spoof"
 ) -> tuple[str, float]:
     """Score a raw waveform with a HuggingFace anti-spoofing detector."""
-    detector = registry.load(model_key)
-    if detector is None:
-        return "real", 0.5
-    return detector.predict_array(audio, sr)
+    return _require_detector(model_key).predict_array(audio, sr)
 
 
 def _detect_hf(path: str, model_key: str = "wav2vec2_spoof") -> tuple[str, float]:
@@ -606,11 +610,9 @@ def _ssl_array_scorer(model_key: str):
     import torch
     import torchaudio
 
-    model = registry.load(model_key)
+    model = _require_detector(model_key)
 
     def scorer(audio: np.ndarray, sr: int) -> tuple[str, float]:
-        if model is None:
-            return "real", 0.5
         w = torch.as_tensor(np.asarray(audio, dtype=np.float32)).reshape(1, -1)
         if sr != 16000:
             w = torchaudio.functional.resample(w, sr, 16000)
@@ -1239,7 +1241,15 @@ async def websocket_stream(websocket: WebSocket, token: str = ""):
                 / 32768.0
             )
             # to_thread: model inference must not block WS keepalives
-            label, confidence, used_model = await asyncio.to_thread(_detect_ssl_array, audio, 16000)
+            try:
+                label, confidence, used_model = await asyncio.to_thread(
+                    _detect_ssl_array, audio, 16000
+                )
+            except HTTPException as exc:
+                if exc.status_code != status.HTTP_422_UNPROCESSABLE_ENTITY:
+                    raise
+                next_score_at = received + stride_bytes  # no speech yet: keep listening
+                continue
             verdict_final = scored_to >= score_cap_bytes
 
             event = StreamDetectionEvent(
@@ -1256,6 +1266,8 @@ async def websocket_stream(websocket: WebSocket, token: str = ""):
 
     except WebSocketDisconnect:
         pass
+    except HTTPException as exc:  # no detector: end the session, never invent a verdict
+        await websocket.close(code=1011, reason=str(exc.detail)[:120])
     finally:
         _stream_budget.release()
 
@@ -1312,6 +1324,8 @@ async def twilio_stream(websocket: WebSocket):
         await handler.handle(websocket)
     except WebSocketDisconnect:
         pass
+    except HTTPException as exc:  # no detector: end the session, never invent a verdict
+        await websocket.close(code=1011, reason=str(exc.detail)[:120])
     except ImportError:
         await websocket.close(code=1011)
     finally:
@@ -1446,11 +1460,8 @@ def verify_token_ws(token: str) -> str:
 def _detect_classical_array(audio: np.ndarray, sr: int) -> tuple[str, float]:
     from voiceguard.features.extractor import extract_features
 
-    features = extract_features(audio, sr)
-    detector = registry.load("classical")
-    if detector is None:
-        return "real", 0.5
-    return detector.predict_features(features)
+    detector = _require_detector("classical")
+    return detector.predict_features(extract_features(audio, sr))
 
 
 def _detect_ssl_array(
@@ -1459,33 +1470,17 @@ def _detect_ssl_array(
     """Score a raw audio window with the production detector (live streaming).
 
     Returns (label, confidence, model) where `model` names which detector actually
-    scored the window: the SSL/hub key, "classical" (checkpoint unavailable), or
-    "stub" (no detector at all) — so the client knows what produced the verdict.
+    scored the window. Raises 503 when there is no detector and 422 when the audio
+    holds no speech yet: neither may turn into a verdict.
     """
     import torch
     import torchaudio
 
-    # HuggingFace hub anti-spoofing detector (default live detector when the
-    # production SSL checkpoint is not staged) — scored from a raw array.
-    from voiceguard.models.registry import _REGISTRY_DEF
-
-    if "hub" in _REGISTRY_DEF.get(model_key, {}):
-        label, confidence = _detect_hf_array(audio, sr, model_key)
-        return label, confidence, model_key
-
-    model = registry.load(model_key)
-    if model is None:
-        # Prefer the working hub detector over the degenerate classical baseline.
-        label, confidence = _detect_hf_array(audio, sr, "wav2vec2_spoof")
-        used = "wav2vec2_spoof" if registry.load("wav2vec2_spoof") is not None else "stub"
-        logger.info("stream: %s unavailable, scored with %s", model_key, used)
-        return label, confidence, used
+    if registry.load(model_key) is None and registry.load("wav2vec2_spoof") is not None:
+        logger.info("stream: %s unavailable, scored with wav2vec2_spoof", model_key)
+        return *_detect_hf_array(audio, sr, "wav2vec2_spoof"), "wav2vec2_spoof"
     wav = torch.as_tensor(np.asarray(audio, dtype=np.float32)).reshape(1, -1)
     if sr != 16000:
         wav = torchaudio.functional.resample(wav, sr, 16000)
-    # Score the audio as given, from its start (padded up to the 3s minimum,
-    # capped at VG_SCORE_SECONDS) — see _ssl_fake_prob for why no windowing.
-    fake_prob = _ssl_fake_prob(model, wav, model_key)
-    label = "fake" if fake_prob >= 0.5 else "real"
-    confidence = fake_prob if label == "fake" else 1.0 - fake_prob
-    return label, round(confidence, 4), model_key
+    label, confidence, _ = _detect_ssl_tensor(wav, model_key)
+    return label, confidence, model_key

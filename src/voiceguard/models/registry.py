@@ -42,7 +42,9 @@ def _load_hf_spoof(model_id: str) -> Callable[[Path | None], Any]:
     def _loader(_path: Path | None = None) -> Any:
         from voiceguard.models.hf_spoof import HFSpoofDetector
 
-        return HFSpoofDetector(model_id)
+        detector = HFSpoofDetector(model_id)
+        detector._pipeline()  # fetch now, so a missing model fails here and not mid-verdict
+        return detector
 
     return _loader
 
@@ -54,7 +56,7 @@ def _load_dsfnet(path: Path) -> Any:
 
     model = DSFNet()
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
-    model.load_state_dict(ckpt.get("model_state", ckpt), strict=False)
+    model.load_state_dict(ckpt.get("model_state", ckpt))
     model.eval()
     return model
 
@@ -66,7 +68,7 @@ def _load_dsfnet_v2(path: Path) -> Any:
 
     model = DSFNetV2()
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
-    model.load_state_dict(ckpt.get("model_state", ckpt), strict=False)
+    model.load_state_dict(ckpt.get("model_state", ckpt))
     model.eval()
     return model
 
@@ -78,7 +80,7 @@ def _load_aasist(path: Path) -> Any:
 
     model = AASIST()
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
-    model.load_state_dict(ckpt.get("model_state", ckpt), strict=False)
+    model.load_state_dict(ckpt.get("model_state", ckpt))
     model.eval()
     return model
 
@@ -90,7 +92,7 @@ def _load_wav2vec2(path: Path) -> Any:
 
     model = Wav2Vec2Classifier()
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
-    model.load_state_dict(ckpt.get("model_state", ckpt), strict=False)
+    model.load_state_dict(ckpt.get("model_state", ckpt))
     model.eval()
     return model
 
@@ -113,7 +115,7 @@ def _load_ssl(model_name: str) -> Callable[[Path], Any]:
                 pass
         model = SSLClassifier(name)
         ckpt = torch.load(path, map_location="cpu", weights_only=True)
-        model.load_state_dict(ckpt.get("model_state", ckpt), strict=False)
+        model.load_state_dict(ckpt.get("model_state", ckpt))
         model.eval()
         return model
 
@@ -141,7 +143,7 @@ def _load_ssl_aasist(model_name: str) -> Callable[[Path], Any]:
                 pass
         model = SSLAASIST(name)
         ckpt = torch.load(path, map_location="cpu", weights_only=True)
-        model.load_state_dict(ckpt.get("model_state", ckpt), strict=False)
+        model.load_state_dict(ckpt.get("model_state", ckpt))
         model.eval()
         return model
 
@@ -149,8 +151,8 @@ def _load_ssl_aasist(model_name: str) -> Callable[[Path], Any]:
 
 
 # Registry definition: key → {env, loader, discover_subdir}
-# A "hub" entry loads a HuggingFace model (no local checkpoint) and is always
-# reported available.
+# A "hub" entry loads a HuggingFace model (no local checkpoint) and is reported
+# available once it has actually loaded.
 _REGISTRY_DEF: dict[str, dict] = {
     "classical": {
         "env": "CLASSICAL_MODEL_PATH",
@@ -159,8 +161,9 @@ _REGISTRY_DEF: dict[str, dict] = {
         "ext": ".pkl",
     },
     # Pretrained wav2vec2-large anti-spoofing detector from the HuggingFace Hub.
-    # Default working detector when the production v9c SSL checkpoint is absent —
-    # it genuinely separates real speech from TTS / voice clones.
+    # Fallback for live streams when the production v9c checkpoint is absent. The
+    # hub repository stopped being public in 2026, so this only works where the
+    # model is already in the HuggingFace cache.
     "wav2vec2_spoof": {
         "hub": "alexandreacff/wav2vec2-large-ft-fake-detection",
         "loader": _load_hf_spoof("alexandreacff/wav2vec2-large-ft-fake-detection"),
@@ -270,10 +273,11 @@ class ModelRegistry:
         """Return availability status for all registered model keys."""
         result = {}
         for key, defn in _REGISTRY_DEF.items():
-            if "hub" in defn:  # hub models are always available (pulled on demand)
+            if "hub" in defn:  # known only once loaded (the API loads it at startup)
+                loaded = self._cache.get(key) is not None
                 result[key] = {
-                    "available": True,
-                    "loaded": key in self._cache and self._cache[key] is not None,
+                    "available": loaded,
+                    "loaded": loaded,
                     "path": defn["hub"],
                 }
                 continue
