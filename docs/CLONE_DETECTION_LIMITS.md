@@ -14,6 +14,9 @@ to the real distribution (i.e. how near the front-end detectability limit).
 | XTTS | 100 | 0.98 | 0.99 | 0.98–0.99 | **100.0%** detect |
 | IndexTTS-2 | 100 | 0.96 | 0.99 | 0.97–0.99 | **97.0%** detect |
 
+_Scored on the first 3 s of each clip. `/detect` scores whole clips, where XTTS is 90%:
+see [`RESULTS.md`](RESULTS.md)._
+
 ## What the distributions show
 
 - **Clean separation.** Real audio clusters near 0 (median 0.02) and both clone

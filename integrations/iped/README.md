@@ -21,8 +21,8 @@ This is **additive, not competitive**. IPED's built-in audio ML tasks
 classifiers cover faces, age, and NSFW/CSAM imagery. **IPED has no audio-deepfake /
 voice-spoofing detector.** This task fills that gap: during a normal IPED case run it
 flags AI-generated / cloned voices (the VoiceGuard SSL detector — deployed model
-**v9c**, official ASVspoof 2021 LA eval EER **2.84%**, catches Kokoro/XTTS/IndexTTS-2
-and premium engines like ElevenLabs).
+**v9c**, official ASVspoof 2021 LA eval EER **2.84%**, catches English Kokoro/XTTS/IndexTTS-2
+voices and premium engines like ElevenLabs; Arabic AI voices are mostly missed).
 
 So the honest framing is *"VoiceGuard gives IPED a capability it doesn't have,"* not
 *"VoiceGuard is better than IPED."*

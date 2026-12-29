@@ -1,11 +1,30 @@
 # Known Limitations & Detection-vs-Cloning Status
 
-_Last updated 2026-09-26 (hosting status, premium-TTS status note); technical content as of 2026-06-11._
+_Last updated 2026-12-29 (Arabic, volume, lead-in and film audio)._
 
 > **Current deployed model: v9c** — official ASVspoof 2021 LA eval EER
-> **2.84% [95% CI 2.67–3.02]**, catches all clone families + ElevenLabs ~96%.
+> **2.84% [95% CI 2.67–3.02]**, catches English clone families + ElevenLabs ~96%.
 > v9c supersedes the v3/v6/v7 references below (kept as the historical record).
 > Authoritative metrics: [`RESULTS_canonical.md`](RESULTS_canonical.md).
+
+## ⚠️ Where v9c fails (measured 2026-12-29)
+
+- **Arabic AI voices are mostly missed.** 29 of 40 clips from one Arabic voice (Piper)
+  and 3 of 40 from another (MMS) were caught; the same Piper engine in English was caught
+  40 of 40 times. Real Arabic speakers are judged well (76 of 80 passed), so a "real"
+  verdict on Arabic audio proves nothing yet.
+- **It partly judges by volume.** The XTTS clips it was tested on all peak at full scale.
+  Brought down to a 0.5 peak, 69 of 100 were caught instead of 90. In the other
+  direction, very quiet recordings of real people read as fake; those (peak below 0.1)
+  are now turned up before scoring, which took real voices passed from 25 to 49 of 54 on
+  3 s crops, and from 8 to 12 of 18 on whole everyday recordings.
+- **A quiet lead-in hides fakes.** Half a second of faint noise in front cut the clones
+  caught from 83 to 39 of 88 (whole clips, before the volume change). Cutting the lead-in
+  off is not a fix: 44 of 90 real voices then read as fake.
+- **Film or mixed audio cannot be judged.** On dialogue with music and effects, original
+  actors were called fake as often as an AI dub of the same moments (26 and 22 of 69).
+
+The first three need retraining: Arabic AI voices, random gain and random lead-ins.
 
 ## ⚠️ The detector only judges a recording from its natural start (2026-06-11)
 

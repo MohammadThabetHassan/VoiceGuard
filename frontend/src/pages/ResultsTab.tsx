@@ -11,23 +11,19 @@ import {
 import { getHistory, clearHistory, type HistoryEntry } from '../services/history'
 
 // Final results — ASVspoof 2021 LA (eval partition), lower EER is better.
-// XLS-R + AASIST (Kokoro-hardened) is the deployed production detector.
+// Eval-partition rows of docs/RESULTS_canonical.md. v9c is the deployed detector.
 const EER_RESULTS = [
-  { model: 'XLS-R + AASIST', eer: 2.61, prod: true },
+  { model: 'WavLM-large', eer: 2.29, prod: false },
+  { model: 'XLS-R + AASIST v9c', eer: 2.84, prod: true },
   { model: 'Wav2Vec2-large', eer: 3.09, prod: false },
-  { model: 'WavLM-base+', eer: 8.11, prod: false },
-  { model: 'WavLM-large', eer: 9.2, prod: false },
-  { model: 'XLS-R', eer: 10.47, prod: false },
-  { model: 'AASIST', eer: 10.9, prod: false },
-  { model: 'DSFNet-V2', eer: 12.67, prod: false },
+  { model: 'WavLM-base+', eer: 3.14, prod: false },
 ]
 
-// Out-of-distribution generalisation of the production model to unseen TTS
-// families, plus the genuine-speech pass rate.
+// v9c on its held-out clips, whole clips as the API scores them (docs/RESULTS.md).
 const OOD = [
-  { system: 'IndexTTS2 (deepfake)', rate: 100, kind: 'detect' },
-  { system: 'Kokoro-82M (deepfake)', rate: 93, kind: 'detect' },
-  { system: 'Genuine human speech', rate: 90, kind: 'pass' },
+  { system: 'IndexTTS-2 (deepfake)', rate: 97, kind: 'detect' },
+  { system: 'XTTS v2 (deepfake)', rate: 90, kind: 'detect' },
+  { system: 'Genuine human speech', rate: 96, kind: 'pass' },
 ]
 
 const CONFUSION = { TP: 237, FN: 0, FP: 1, TN: 236 }
@@ -56,10 +52,10 @@ export default function ResultsTab() {
 
       {/* Headline stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat value="2.61%" label="Best EER (XLS-R + AASIST)" accent="text-indigo-300" />
-        <Stat value="100%" label="IndexTTS2 detection" accent="text-green-400" />
-        <Stat value="93%" label="Kokoro detection" accent="text-green-400" />
-        <Stat value="90%" label="Genuine-voice pass rate" accent="text-green-400" />
+        <Stat value="2.84%" label="EER of the deployed model (v9c)" accent="text-indigo-300" />
+        <Stat value="97%" label="IndexTTS-2 detection" accent="text-green-400" />
+        <Stat value="90%" label="XTTS v2 detection" accent="text-green-400" />
+        <Stat value="96%" label="Genuine-voice pass rate" accent="text-green-400" />
       </div>
 
       {/* EER leaderboard */}
@@ -130,7 +126,7 @@ export default function ResultsTab() {
       {/* OOD robustness */}
       <div className="bg-gray-800 rounded-xl p-6">
         <p className="text-sm text-gray-400 mb-4">
-          Robustness to unseen voices — production model (XLS-R + AASIST)
+          Held-out English voices — production model (XLS-R + AASIST v9c)
         </p>
         <div className="space-y-3">
           {OOD.map(({ system, rate, kind }) => (
@@ -150,7 +146,7 @@ export default function ResultsTab() {
         </div>
         <p className="mt-3 text-xs text-gray-600">
           Detection = % of deepfakes correctly flagged. Pass rate = % of genuine speech correctly
-          accepted.
+          accepted. Arabic, very quiet and film audio score lower: see docs/KNOWN_LIMITATIONS.md.
         </p>
       </div>
 

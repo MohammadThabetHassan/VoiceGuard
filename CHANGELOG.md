@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **No detector, no verdict.** With no model file, `model=classical` and both live streams
+  answered "real, 50%" for any audio. They now answer 503, or close the stream with
+  code 1011 and a reason. A stream that holds only silence gives no verdict.
+- **Wrong model files are rejected.** Checkpoints load strictly; a file that did not match
+  the model used to load as random weights. Checked with v9c; the older research
+  checkpoints were not available to check.
+- `wav2vec2_spoof` is reported available only once it has loaded (its HuggingFace
+  repository is no longer public).
+- **Very quiet recordings** of real people are no longer read as fake: they are turned up
+  before scoring.
+- The phone bridge uses the same scoring code as `/ws/stream`.
+
+### Documentation
+- Results corrected to what was measured: XTTS is 90% on whole clips (100% on 3 s crops),
+  Kokoro is 8 clips, and two figures come from clips that also chose the checkpoint.
+  First Arabic, volume and film measurements. The web app's Results tab showed an older
+  model's 2.61% EER as the deployed one.
+
 ## [1.1.0] - 2026-07-05
 
 > **Version strings.** This release is tagged `v1.1.0`, but the in-code version
