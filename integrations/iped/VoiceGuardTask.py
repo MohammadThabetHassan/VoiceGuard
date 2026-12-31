@@ -162,6 +162,8 @@ class VoiceGuardTask:
             if label == "fake":
                 item.addCategory("Deepfake Audio (VoiceGuard)")
                 self.flagged += 1
+            elif label == "uncertain":
+                item.addCategory("Unclear Audio (VoiceGuard)")
             self._log("%s -> %s (fakeProb=%.4f)" % (item.getName(), label, fake_prob))
         except Exception as e:  # never propagate into the IPED pipeline
             try:

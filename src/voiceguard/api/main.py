@@ -15,6 +15,7 @@ Security: JWT auth, slowapi 60 req/min, PDPL auto-delete ≤60s.
 
 import hashlib
 import logging
+import math
 import os
 import time
 import uuid
@@ -321,6 +322,11 @@ def _read_audio(path: str) -> tuple[np.ndarray, int]:
     return np.ascontiguousarray(data, dtype=np.float32), sr
 
 
+def _best_detector() -> str:
+    """The detector used when none is named: the production one, or the earlier one without it."""
+    return "w2v_bert" if registry.load("w2v_bert") is not None else "xls_r_aasist"
+
+
 def _require_detector(key: str):
     """The loaded detector, or 503: with no detector there must be no verdict."""
     detector = registry.load(key)
@@ -351,6 +357,7 @@ _SSL_KEYS = {
     "wav2vec2_large",
     "xls_r",
     "xls_r_aasist",
+    "w2v_bert",
 }
 _WIN = 48000  # 3s @ 16kHz
 
@@ -446,6 +453,8 @@ def _ssl_fake_prob(model, wav, model_key: str) -> float:
 
     device = _model_device(model)  # move to GPU once (cached), else CPU
     w = wav.squeeze(0)
+    if rules := getattr(model, "vg_scoring", None):
+        return _piece_fake_prob(model, w, rules, device)
     if model_key in _SSL_KEYS:
         w = _raise_if_quiet(w)
     else:
@@ -458,6 +467,49 @@ def _ssl_fake_prob(model, wav, model_key: str) -> float:
         return float(torch.softmax(model(inp), dim=-1)[0, 1])
 
 
+def _piece_fake_prob(model, w, rules: dict, device: str) -> float:
+    """Fake-prob of a detector trained on levelled pieces from anywhere in a recording.
+
+    The recording is cut into overlapping pieces, each brought to one level, and their
+    scores are averaged. The start of the file has no special meaning for this detector.
+    """
+    import torch
+
+    size, hop = int(rules["piece_s"] * 16000), int(rules["hop_s"] * 16000)
+    if w.shape[-1] <= size:
+        starts = [0]
+        w = torch.nn.functional.pad(w, (0, size - w.shape[-1]))
+    else:
+        starts = list(range(0, w.shape[-1] - size + 1, hop))
+        if starts[-1] != w.shape[-1] - size:
+            starts.append(w.shape[-1] - size)
+    pieces = torch.stack([w[s : s + size] for s in starts])
+    pieces = pieces - pieces.mean(-1, keepdim=True)
+    pieces = pieces / pieces.std(-1, keepdim=True, unbiased=False).clamp_min(1e-7)
+    with torch.no_grad():
+        logits = torch.cat([model(p.to(device)).float() for p in pieces.split(4)])
+    return float(torch.sigmoid((logits[:, 1] - logits[:, 0]).double().mean()))
+
+
+def _verdict(fake_prob: float, model) -> tuple[str, float]:
+    """(label, confidence) from a fake-prob.
+
+    A detector with two lines in its config.json answers "uncertain" between them, with a
+    neutral 0.5: "we cannot tell" must never look like "real".
+    """
+    rules = getattr(model, "vg_scoring", None)
+    if not rules:
+        label = "fake" if fake_prob >= 0.5 else "real"
+        return label, fake_prob if label == "fake" else 1.0 - fake_prob
+    p = min(max(fake_prob, 1e-12), 1 - 1e-12)
+    score = math.log(p / (1 - p))
+    if score > rules["line_fake"]:
+        return "fake", max(fake_prob, 0.5)
+    if score > rules["line_unsure"]:
+        return "uncertain", 0.5
+    return "real", max(1.0 - fake_prob, 0.5)
+
+
 def _detect_ssl_tensor(wav, model_key: str) -> tuple[str, float, float]:
     """Score `wav` (1, T) from its start in one pass, up to VG_SCORE_SECONDS.
 
@@ -466,9 +518,12 @@ def _detect_ssl_tensor(wav, model_key: str) -> tuple[str, float, float]:
     """
     scored = wav[..., : int(_SCORE_MAX_S * 16000)]
     _guard_audio_quality(scored)  # the part being scored, not the whole clip
-    fake_prob = _ssl_fake_prob(_require_detector(model_key), scored, model_key)
-    label = "fake" if fake_prob >= 0.5 else "real"
-    confidence = fake_prob if label == "fake" else 1.0 - fake_prob
+    model = _require_detector(model_key)
+    label, confidence = _verdict(_ssl_fake_prob(model, scored, model_key), model)
+    second = getattr(model, "vg_second", None)
+    if label == "fake" and second is not None:  # asked only before an accusation
+        if _verdict(_ssl_fake_prob(second, scored, model_key), second)[0] != "fake":
+            label, confidence = "uncertain", 0.5
     return label, round(confidence, 4), round(scored.shape[-1] / 16000, 2)
 
 
@@ -642,7 +697,8 @@ _BEDROCK_REGION = os.environ.get("VG_BEDROCK_REGION", "us-east-1")
 _BEDROCK_MODEL = os.environ.get("VG_BEDROCK_MODEL", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
 
 _MODEL_HUMAN = {
-    "xls_r_aasist": "XLS-R-300M + AASIST (the v9c production detector)",
+    "w2v_bert": "W2V-BERT 2.0 (the production detector)",
+    "xls_r_aasist": "XLS-R-300M + AASIST (v9c, the earlier detector)",
     "wav2vec2_spoof": "a wav2vec2 anti-spoofing model",
     "classical": "the classical MFCC baseline",
 }
@@ -794,7 +850,7 @@ async def detect(
     request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    model: ModelType = ModelType.xls_r_aasist,
+    model: ModelType | None = None,
     explain: bool = False,
     _user: str = Depends(get_current_user),
 ):
@@ -808,8 +864,10 @@ async def detect(
     after 60 seconds (PDPL compliance). Pass `explain=true` to include
     occlusion attribution (each time segment silenced in turn and the clip
     re-scored) showing which time segments drove the decision; for the SSL /
-    DSFNet models it covers the first 3 s in 6 segments.
+    DSFNet models it covers the first 3 s in 6 segments. Without `model` the best
+    available detector is used.
     """
+    model = model or ModelType(_best_detector())
     path, audio_hash = await save_upload(file)
     background_tasks.add_task(pdpl_auto_delete, path)
 
@@ -1086,6 +1144,7 @@ async def forensic_report(
         "app_version": record.get("app_version", __version__),
         # Cached after the first report; ~1 GB SSL checkpoint hashes in seconds.
         "checkpoint_sha256": registry.fingerprint(record["model"]),
+        "second_opinion_sha256": registry.second_fingerprint(record["model"]),
     }
 
     # AI forensic narrative: reuse the one captured at detect time (richer — it
@@ -1394,7 +1453,7 @@ async def explain(
     request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    model: ModelType = ModelType.xls_r_aasist,
+    model: ModelType | None = None,
     _user: str = Depends(get_current_user),
 ):
     """Return attribution for an uploaded audio file.
@@ -1402,10 +1461,11 @@ async def explain(
     Shows which time segments (10ms bins) drove the model's fake/real decision.
     Every model uses occlusion (silence one segment at a time and measure the
     shift in fake-probability, in logit space). SSL / DSFNet models
-    (xls_r_aasist, xls_r, wav2vec2, wav2vec2_large, wavlm_*, aasist, dsfnet*)
+    (w2v_bert, xls_r_aasist, xls_r, wav2vec2, wav2vec2_large, wavlm_*, aasist, dsfnet*)
     are bounded to the first 3 s in 6 segments; the classical and
     wav2vec2_spoof models cover the first 10 s in up to 20 segments.
     """
+    model = model or ModelType(_best_detector())
     path, _ = await save_upload(file)
     background_tasks.add_task(pdpl_auto_delete, path)
 
@@ -1465,7 +1525,7 @@ def _detect_classical_array(audio: np.ndarray, sr: int) -> tuple[str, float]:
 
 
 def _detect_ssl_array(
-    audio: np.ndarray, sr: int, model_key: str = "xls_r_aasist"
+    audio: np.ndarray, sr: int, model_key: str | None = None
 ) -> tuple[str, float, str]:
     """Score a raw audio window with the production detector (live streaming).
 
@@ -1476,6 +1536,7 @@ def _detect_ssl_array(
     import torch
     import torchaudio
 
+    model_key = model_key or _best_detector()
     if registry.load(model_key) is None and registry.load("wav2vec2_spoof") is not None:
         logger.info("stream: %s unavailable, scored with wav2vec2_spoof", model_key)
         return *_detect_hf_array(audio, sr, "wav2vec2_spoof"), "wav2vec2_spoof"

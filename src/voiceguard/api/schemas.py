@@ -18,6 +18,7 @@ class ModelType(StrEnum):
     wav2vec2_large = "wav2vec2_large"
     xls_r = "xls_r"
     xls_r_aasist = "xls_r_aasist"
+    w2v_bert = "w2v_bert"
     wav2vec2_spoof = "wav2vec2_spoof"
 
 
@@ -46,7 +47,9 @@ class ExplanationResult(BaseModel):
 
 
 class DetectionResult(BaseModel):
-    label: str = Field(..., description="'real' or 'fake'")
+    label: str = Field(
+        ..., description="'real', 'fake' or 'uncertain' (cannot tell; confidence 0.5)"
+    )
     confidence: float = Field(..., ge=0.0, le=1.0)
     model: ModelType
     latency_ms: float
@@ -163,7 +166,8 @@ class StreamDetectionEvent(BaseModel):
     label: str
     confidence: float
     model: str | None = Field(
-        None, description="Which detector scored the window: xls_r_aasist | wav2vec2_spoof"
+        None,
+        description="Which detector scored the window: w2v_bert | xls_r_aasist | wav2vec2_spoof",
     )
     final: bool = Field(
         False,

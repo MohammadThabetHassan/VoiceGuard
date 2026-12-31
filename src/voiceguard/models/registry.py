@@ -122,6 +122,36 @@ def _load_ssl(model_name: str) -> Callable[[Path], Any]:
     return _loader
 
 
+def _sha256(path: Path | None) -> str | None:
+    if path is None:
+        return None
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            while chunk := f.read(8 * 1024 * 1024):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        logger.warning("could not fingerprint %s", path, exc_info=True)
+        return None
+
+
+def _piece_scoring(cfg: dict) -> dict | None:
+    """Scoring rules of a detector trained on short levelled pieces, or None for the older ones.
+
+    A checkpoint that asks for pieces but has no usable lines must not load: scored the old
+    way it would give confident, wrong verdicts.
+    """
+    if "piece_s" not in cfg:
+        return None
+    rules = {k: float(cfg[k]) for k in ("piece_s", "hop_s", "line_unsure", "line_fake")}
+    if not (rules["piece_s"] > 0 and rules["hop_s"] > 0):
+        raise ValueError("config.json: piece_s and hop_s must be positive")
+    if rules["line_unsure"] > rules["line_fake"]:
+        raise ValueError("config.json: line_unsure must not be above line_fake")
+    return rules
+
+
 def _load_ssl_aasist(model_name: str) -> Callable[[Path], Any]:
     """Loader for the SSLAASIST architecture (SSL front-end + graph-attention
     back-end), e.g. the production XLS-R-300m + AASIST detector. Reads
@@ -132,19 +162,27 @@ def _load_ssl_aasist(model_name: str) -> Callable[[Path], Any]:
 
         import torch
 
-        from voiceguard.models.ssl_classifier import SSLAASIST
-
+        # A config.json that cannot be read stops the load: it may hold the scoring rules.
         cfg_path = path.parent / "config.json"
-        name = model_name
-        if cfg_path.exists():
-            try:
-                name = json.loads(cfg_path.read_text()).get("model_name", model_name)
-            except Exception:  # noqa: S110
-                pass
-        model = SSLAASIST(name)
+        cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+        if cfg.get("arch") == "w2v-bert":
+            from voiceguard.models.w2v_bert import W2VBertDetector
+
+            model = W2VBertDetector(cfg["backbone"])
+        else:
+            from voiceguard.models.ssl_classifier import SSLAASIST
+
+            model = SSLAASIST(cfg.get("model_name", model_name))
         ckpt = torch.load(path, map_location="cpu", weights_only=True)
         model.load_state_dict(ckpt.get("model_state", ckpt))
         model.eval()
+        model.vg_scoring = _piece_scoring(cfg)
+        if second := cfg.get("second_opinion"):  # must agree before anything is called fake
+            second_path = (path.parent / second).resolve()
+            if second_path.parent == path.parent.resolve():
+                raise ValueError("config.json: second_opinion needs a folder of its own")
+            model.vg_second = _loader(second_path)
+            model.vg_second_path = second_path
         return model
 
     return _loader
@@ -196,7 +234,14 @@ _REGISTRY_DEF: dict[str, dict] = {
         "loader": _load_ssl("facebook/wav2vec2-xls-r-300m"),
         "discover": "xls_r",
     },
-    # Production headline model (v9c): XLS-R-300m + AASIST graph-attention
+    # Production detector: W2V-BERT 2.0 trained on Arabic and English. Its config.json
+    # must hold the architecture and the two decision lines.
+    "w2v_bert": {
+        "env": "W2V_BERT_PATH",
+        "loader": _load_ssl_aasist("facebook/w2v-bert-2.0"),
+        "discover": "w2v_bert",
+    },
+    # Earlier production model (v9c), the fallback: XLS-R-300m + AASIST graph-attention
     # back-end, official ASVspoof 2021 LA eval EER 2.84% (catches clones +
     # premium TTS). See docs/RESULTS_canonical.md.
     "xls_r_aasist": {
@@ -298,19 +343,18 @@ class ModelRegistry:
         """
         if key in self._fingerprints:
             return self._fingerprints[key]
-        path = self._resolve_path(key)
-        fp: str | None = None
-        if path is not None:
-            try:
-                h = hashlib.sha256()
-                with open(path, "rb") as f:
-                    while chunk := f.read(8 * 1024 * 1024):
-                        h.update(chunk)
-                fp = h.hexdigest()
-            except OSError:
-                logger.warning("could not fingerprint checkpoint for %s", key, exc_info=True)
+        fp = _sha256(self._resolve_path(key))
         self._fingerprints[key] = fp
         return fp
+
+    def second_fingerprint(self, key: str) -> str | None:
+        """SHA-256 of the second-opinion checkpoint of *key* (None if it has none)."""
+        path = getattr(self._cache.get(key), "vg_second_path", None)
+        if path is None:
+            return None
+        if str(path) not in self._fingerprints:
+            self._fingerprints[str(path)] = _sha256(path)
+        return self._fingerprints[str(path)]
 
     def invalidate(self, key: str) -> None:
         self._cache.pop(key, None)

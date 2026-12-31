@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Android app** (`mobile/android`): listens to calls on speaker, warns when the voice sounds AI-made,
+  checks shared voice notes. Runs on the phone alone, without internet permission. English and Arabic.
+- **`w2v_bert`, a second detector** for Arabic, shouted and distant speech and phone loudspeakers. It scores
+  levelled 4 s pieces and answers "not sure" between two lines set in its `config.json`. It is used when
+  `W2V_BERT_PATH` is set; v9c (`xls_r_aasist`) stays the fallback. The model file is not in the repository.
+- "Not sure" as an answer in the API, the web app and the PDF report.
+
 ### Fixed
 - **No detector, no verdict.** With no model file, `model=classical` and both live streams
   answered "real, 50%" for any audio. They now answer 503, or close the stream with

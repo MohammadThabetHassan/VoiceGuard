@@ -13,7 +13,7 @@ import { API_BASE, getWsUrl, getToken } from '../config/apiConfig'
 export type StreamEvent = {
   timestamp_ms: number
   window_id: number
-  label: 'real' | 'fake'
+  label: 'real' | 'fake' | 'uncertain'
   confidence: number
   model: string | null
   final?: boolean

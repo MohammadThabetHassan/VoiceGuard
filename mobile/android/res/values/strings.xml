@@ -1,0 +1,92 @@
+<resources>
+  <string name="app_name">VoiceGuard</string>
+  <string name="setup_title">Finish the setup</string>
+  <string name="setup_mic">Allow the microphone</string><string name="setup_mic_why">Choose “While using the app”. “Only this time” runs out.</string>
+  <string name="setup_access">Turn on the call switch</string><string name="setup_access_why">Android blocks apps from hearing calls until you turn on VoiceGuard under Accessibility.</string>
+  <string name="access_dialog">On the next page, tap Installed apps, then VoiceGuard, and turn on the switch at the top.\n\nLeave the shortcut off. One press on it would switch VoiceGuard off during a call.\n\nVoiceGuard can’t read your screen, and it has no internet access.</string>
+  <string name="open_settings">Open settings</string><string name="not_now">Not now</string>
+  <string name="auto">Start when a call begins</string><string name="auto_why">Works for phone calls and call apps such as Botim.</string>
+  <string name="example_real">Example of a real voice</string><string name="example_ai">Example of an AI voice</string>
+  <string name="v_listening">Listening</string><string name="v_human_live">Sounds human so far</string><string name="v_unsure_live">Not sure yet</string>
+  <string name="v_human">Sounds human</string><string name="v_unsure">Not sure</string><string name="v_ai">Sounds AI-made</string><string name="v_none">Too little voice</string>
+  <string name="d_listening">I need about 8 seconds of talking. Let the other person speak.</string>
+  <string name="d_human_live">I keep listening. Let the other person do most of the talking.</string>
+  <string name="d_unsure_live">Keep them talking. If they ask for money or a code, hang up and call back.</string>
+  <string name="d_ai">Hang up. Call back on a number you already know. Don’t send money or codes.</string>
+  <string name="d_human">I found no sign of an AI voice. A real person can still lie, so check anything about money or codes yourself.</string>
+  <string name="d_unsure">I can’t tell. Call the person back on a number you know before you do anything.</string>
+  <string name="d_none">There were less than 8 seconds of talking, so I can’t judge this voice.</string>
+  <string name="d_ai_file">Don’t act on this message. Call the person on a number you already know.</string>
+  <string name="warned_at">Warning at %1$s</string>
+  <string name="speaker_off">Put the call on speaker, so I can hear the other person.</string>
+  <string name="blocked">Android is blocking the sound of this call. Turn on the call switch.</string>
+  <string name="stop">Stop listening</string><string name="hide">Hide</string>
+  <string name="checking">Checking</string><string name="checking_part">Part %1$d of %2$d</string><string name="opening">Opening the recording</string>
+  <string name="bad_file">I can’t open this file. Try another voice note or audio file.</string><string name="silent_file">This recording is silent or shorter than one second.</string>
+  <string name="short_file">Under 4 seconds is harder to judge. A longer recording gives a safer answer.</string>
+  <string name="weak_music">Music behind a voice can make a real person sound AI-made to me.</string>
+  <string name="play">Play</string><string name="pause">Pause</string><string name="share">Share result</string><string name="delete">Delete</string><string name="done">Done</string>
+  <string name="share_text">VoiceGuard checked a voice: %1$s. %2$s</string><string name="share_label">Check with VoiceGuard</string>
+  <string name="src_call">Call</string><string name="src_room">Live listening</string><string name="src_file">Voice note</string>
+  <string name="ch_listen">Listening</string><string name="ch_warn">AI voice warnings</string>
+  <string name="n_listen">VoiceGuard is listening</string><string name="n_call">A call has started</string><string name="n_call_tap">Tap to check the other person’s voice.</string>
+  <string name="n_mic">Allow the microphone in VoiceGuard so it can check calls.</string>
+  <string name="mic_busy">The microphone can’t be opened. Close other apps that record, then try again.</string><string name="model_bad">The voice model could not start. Restart the app.</string>
+  <string name="access_label">VoiceGuard call switch</string><string name="access_short">Lets VoiceGuard hear calls on speaker</string>
+  <string name="access_why">Android lets an app hear a call on speaker only while this switch is on. VoiceGuard can’t read your screen, keeps no sound and has no internet access. Leave the shortcut off: one press on it would switch VoiceGuard off during a call.</string>
+  <string name="language">Language</string><string name="lang_phone">Same as the phone</string>
+  <string name="how">How it decides</string>
+  <string name="how_text">Every 2 seconds it looks at the last 4 seconds. If most of the last 14 seconds of talking sound AI-made, it vibrates and warns you.</string>
+  <string name="limits">What it can’t do</string>
+  <string name="limits_text">It can be wrong. In our tests it caught most AI voices, but some get through, above all newer ones. It is weaker in Arabic, above all on speaker with AI voices it doesn’t know. Music behind a voice can make a real person sound AI-made.\n\nIt hears your own voice too, so let the other person talk. It can’t tell if a real person is lying.</string>
+  <string name="privacy">Privacy</string>
+  <string name="privacy_text">Everything happens on this phone. VoiceGuard has no internet access, and it never keeps or sends sound. Only the results are saved, and you can delete them.</string>
+  <string name="wipe">Delete all results</string><string name="wiped">All results deleted</string>
+  <string name="about">About</string>
+  <string name="about_text">VoiceGuard %1$s, a test version for research. It may not be sold or passed on: parts of the training data are for research only.\n\nBuilt with ONNX Runtime (MIT) and W2V-BERT 2.0 (MIT). The real example voice is from LibriSpeech (CC BY 4.0), the AI example was made with Kokoro (Apache 2.0).</string>
+  <string name="tap_title">Tap to check a voice</string>
+  <string name="tap_sub">Put the call on speaker, or hold the phone near the voice</string>
+  <string name="tap_open">I’m listening. Tap to open</string>
+  <string name="note_title">Voice note</string>
+  <string name="note_sub">Check a recording</string>
+  <string name="ex_title">Examples</string>
+  <string name="ex_sub">Hear the difference</string>
+  <string name="ex_real">Real voice</string>
+  <string name="ex_ai">AI voice</string>
+  <string name="chip_on">Guarding calls</string>
+  <string name="chip_off">Calls not guarded</string>
+  <string name="chip_todo">Finish setup</string>
+  <string name="tab_home">Home</string>
+  <string name="tab_history">History</string>
+  <string name="tab_settings">Settings</string>
+  <string name="history_sum">%1$d checked, %2$d sounded AI-made</string>
+  <string name="history_none">Your checks will appear here. Only results are kept, never sound.</string>
+  <string name="check_first">Check a voice</string>
+  <string name="step_hang">Hang up now</string>
+  <string name="step_wait">Don’t act on this message</string>
+  <string name="step_call">Call back on a number you know</string>
+  <string name="step_money">Send no money and no codes</string>
+  <string name="calls">Calls</string>
+  <string name="call_switch">Call switch</string>
+  <string name="microphone">Microphone</string>
+  <string name="is_on">On</string>
+  <string name="is_off">Off, tap to turn on</string>
+  <string name="meter_human">Human</string>
+  <string name="meter_ai">AI</string>
+  <string name="each_bar">Each stroke is a quarter of a second. Round means human, square means AI, hollow means not sure.</string>
+  <string name="trust">Someone you trust</string>
+  <string name="trust_none">Choose a person</string>
+  <string name="trust_why">If a voice sounds AI-made, one tap calls this person, so you can ask before you do anything. Only this one number is stored, on this phone.</string>
+  <string name="trust_remove">Remove</string>
+  <string name="trust_bad">This contact has no phone number.</string>
+  <string name="step_trust">Call %1$s</string>
+  <string name="step_report">Report it to Dubai Police</string>
+  <string name="collecting">Collecting voice, %1$d of 3</string>
+  <string name="today">Today</string>
+  <string name="yesterday">Yesterday</string>
+  <string name="latest">Latest check</string>
+  <string name="no_app">There is no app on this phone for that.</string>
+  <string name="tip_1">Agree on a secret word with your family. If a caller can’t say it, hang up.</string>
+  <string name="tip_2">Urgent, secret and about money? Then hang up and call back yourself.</string>
+  <string name="tip_3">A bank never asks for your code or password on the phone.</string>
+</resources>

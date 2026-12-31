@@ -9,9 +9,10 @@ import {
   Cell,
 } from 'recharts'
 import { getHistory, clearHistory, type HistoryEntry } from '../services/history'
+import { verdictPercent, verdictStyle } from '../services/verdict'
 
 // Final results — ASVspoof 2021 LA (eval partition), lower EER is better.
-// Eval-partition rows of docs/RESULTS_canonical.md. v9c is the deployed detector.
+// Eval-partition rows of docs/RESULTS_canonical.md. v9c is the earlier detector.
 const EER_RESULTS = [
   { model: 'WavLM-large', eer: 2.29, prod: false },
   { model: 'XLS-R + AASIST v9c', eer: 2.84, prod: true },
@@ -52,7 +53,7 @@ export default function ResultsTab() {
 
       {/* Headline stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat value="2.84%" label="EER of the deployed model (v9c)" accent="text-indigo-300" />
+        <Stat value="2.84%" label="EER of the earlier model (v9c)" accent="text-indigo-300" />
         <Stat value="97%" label="IndexTTS-2 detection" accent="text-green-400" />
         <Stat value="90%" label="XTTS v2 detection" accent="text-green-400" />
         <Stat value="96%" label="Genuine-voice pass rate" accent="text-green-400" />
@@ -126,7 +127,7 @@ export default function ResultsTab() {
       {/* OOD robustness */}
       <div className="bg-gray-800 rounded-xl p-6">
         <p className="text-sm text-gray-400 mb-4">
-          Held-out English voices — production model (XLS-R + AASIST v9c)
+          Held-out English voices — earlier model (XLS-R + AASIST v9c)
         </p>
         <div className="space-y-3">
           {OOD.map(({ system, rate, kind }) => (
@@ -213,17 +214,13 @@ export default function ResultsTab() {
                     <td className="px-4 py-2 text-gray-300 max-w-[12rem] truncate">{h.filename}</td>
                     <td className="px-4 py-2">
                       <span
-                        className={
-                          h.label === 'fake'
-                            ? 'text-red-400 font-medium uppercase text-xs'
-                            : 'text-green-400 font-medium uppercase text-xs'
-                        }
+                        className={`${verdictStyle(h.label).text} font-medium uppercase text-xs`}
                       >
-                        {h.label}
+                        {verdictStyle(h.label).name}
                       </span>
                     </td>
                     <td className="px-4 py-2 font-mono text-gray-300">
-                      {Math.round(h.confidence * 100)}%
+                      {verdictPercent(h.label, h.confidence)}
                     </td>
                     <td className="px-4 py-2 font-mono text-gray-500 text-xs">{h.model}</td>
                   </tr>

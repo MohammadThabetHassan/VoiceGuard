@@ -66,6 +66,26 @@ End-to-end on the recorded deployment: log in → upload a **premium ElevenLabs 
 
 ## 📊 Results
 
+### The new detector: Arabic, shouting and phone sound (31 December 2026)
+
+A second detector, **W2V-BERT 2.0 with a small attention head, scoring pieces of 4 s** (`w2v_bert`), is trained for Arabic, for people who shout or stand far from the phone, and for sound that went through a phone's loudspeaker. It answers "not sure" between two lines instead of guessing. Every mark was written down before its test.
+
+| Test | New detector | Earlier detector v9c |
+|---|---|---|
+| ArA-DF 2026 contest tests, equal error rate ³ | **2.2% and 1.7%** | not measured |
+| ArFake (Emirati), equal error rate | **2.7%** | |
+| Real clips of Emirati TV called fake | **1 of 627** | 276 of 627 |
+| Clones from XTTS and IndexTTS-2 caught (whole clips) | **100 and 100 of 100** | 90 and 97 of 100 |
+| ElevenLabs v4, voices kept out of the training | **1,073 of 1,073** | |
+| People shouting at home (BERSt, 10 sealed people), called fake | **0 of 81** stretches (43 before this version) | |
+| Strong anger, 24 actors never trained on (RAVDESS), called fake | **0 of 96** (31 before) | |
+
+³ The contest's published baseline of the same type as v9c (XLS-R with AASIST): 14.5% and 27.1% ([arXiv 2610.08844](https://arxiv.org/abs/2610.08844)).
+
+**Weak spots:** music behind a voice (13 of 100 real voices with film music called fake), some Arabic systems (AFAD: 475 of 600 AI clips caught). It has **not** been measured on the official ASVspoof 2021 LA evaluation yet; the figures below are those of v9c. **The model files are not published**: parts of the training data are licensed for research only.
+
+### The earlier detector, v9c
+
 The deployed detector — **XLS-R-300M + AASIST "v9c"** — is selected for *overall* performance,
 not the lowest headline EER: a checkpoint with a lower official EER (v8, 2.49%) was **rejected**
 for deployment because it is blind to modern voice clones.
@@ -197,8 +217,9 @@ PYTHONPATH=src SECRET_KEY="$(openssl rand -hex 32)" \
 cd frontend && npm ci && npm run dev
 ```
 
-The production detector (`xls_r_aasist`) needs a ~1.2 GB checkpoint (not in git);
-point `XLS_R_AASIST_PATH` at it. `model=classical` needs its own model file
+The production detector (`w2v_bert`) needs a ~1.2 GB checkpoint and its `config.json`
+(not in git); point `W2V_BERT_PATH` at it. Without it the earlier detector v9c
+(`xls_r_aasist`, `XLS_R_AASIST_PATH`) is used. `model=classical` needs its own model file
 (`CLASSICAL_MODEL_PATH`). A detector whose file is missing answers 503 and gives no verdict.
 
 **Docker Compose:** `docker compose up --build` serves everything on `http://localhost`,
@@ -206,6 +227,10 @@ mounts `./checkpoints` into the backend (drop the checkpoint at
 `checkpoints/xls_r_aasist/model_best.pt` or export `XLS_R_AASIST_PATH`). Without a
 checkpoint, detection answers 503.
 Self-hosted deployment (Nginx + systemd) is scripted in [`deploy/`](deploy/).
+
+### 📱 Android app
+
+[`mobile/android`](mobile/android) listens to a call on speaker and warns when the voice sounds AI-made. It runs on the phone alone, without internet access, and never stores sound. English and Arabic. How it decides, with all results and weak spots: [RULE.md](mobile/android/RULE.md). The model file is not published, because parts of its training data are for research only.
 
 ### Three ways to run it
 
@@ -224,7 +249,8 @@ development zero-config.
 |----------|---------|---------|
 | `SECRET_KEY` | dev placeholder | JWT signing key — **set in production** (`openssl rand -hex 32`) |
 | `VG_ENV` | `development` | `production` enforces strict auth & Twilio signature checks |
-| `XLS_R_AASIST_PATH` | — | Path to the production detector checkpoint |
+| `W2V_BERT_PATH` | — | Path to the production detector checkpoint |
+| `XLS_R_AASIST_PATH` | — | Path to the earlier detector (v9c), the fallback |
 | `VG_ADMIN_PASSWORD` / `VG_ANALYST_PASSWORD` | demo creds | Override the built-in demo users |
 | `FRONTEND_ORIGIN` / `FRONTEND_ORIGINS` | — | CORS allowlist for the web app |
 | `PDPL_MAX_AGE_SECONDS` | `60` | Auto-delete window for uploaded audio (PDPL compliance) |

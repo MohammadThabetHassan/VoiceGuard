@@ -1,0 +1,2 @@
+<!-- Asks for nothing: no events and no screen content. Android only hands an app the sound of a call while such a switch is on. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android" android:description="@string/access_why" android:summary="@string/access_short" android:accessibilityFeedbackType="feedbackGeneric" android:canRetrieveWindowContent="false" android:settingsActivity="ae.voiceguard.app.Home"/>
