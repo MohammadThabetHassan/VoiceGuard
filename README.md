@@ -17,7 +17,7 @@
 [![IEEE SM2026](https://img.shields.io/badge/IEEE-SM2026-00629B.svg)](https://doi.org/10.1109/SM69703.2026.11614145)
 
 [**🎬 Demo video**](assets/demo.mp4) ·
-[**📱 Phone demo**](assets/android-demo.mp4) ·
+[**📱 Phone films**](#-android-app) ·
 <a href="#-quick-start">Quick start</a> ·
 <a href="#-results">Results</a> ·
 <a href="#-architecture">Architecture</a> ·
@@ -233,9 +233,11 @@ Self-hosted deployment (Nginx + systemd) is scripted in [`deploy/`](deploy/).
 
 [`mobile/android`](mobile/android) listens to a call on speaker and warns when the voice sounds AI-made. It runs on the phone alone, without internet access, and never stores sound. English and Arabic. How it decides, with all results and weak spots: [RULE.md](mobile/android/RULE.md). The model file is not published, because parts of its training data are for research only.
 
-[![VoiceGuard warns during a staged scam call](assets/android-demo.jpg)](assets/android-demo.mp4)
+| “I'm not Lina” (English, 90 s) | «أنا مو أبوكي» (Syrian Arabic, English subtitles, 95 s) |
+|---|---|
+| [![A girl's copied voice, and the warning on the phone](assets/android-demo.jpg)](assets/android-demo.mp4) | [![A father's copied voice, and the warning on the phone, in Arabic](assets/android-demo-ar.jpg)](assets/android-demo-ar.mp4) |
 
-> Click the picture for the video (61 seconds, with sound). The screen is a real recording of the app on a Galaxy S22 Ultra. Both calls are staged, and the voices were added afterwards from the original files: a real speaker from [LibriSpeech](https://www.openslr.org/12) (CC BY 4.0) and an AI voice made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). Nobody's voice was copied.
+> Click a picture for the film, with sound. The stories are made up. All voices are AI-made with ElevenLabs, from voices it offers to everyone; we copied nobody. The app's screen is a real recording of a staged call on a Galaxy S22 Ultra, with the sound added from the original files. VoiceGuard is a research prototype and can be wrong. Arabic AI voices are still harder for it, and it has not been tested on real children's voices.
 
 ### Three ways to run it
 
