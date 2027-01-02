@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:padding="14dp" android:layout_marginTop="10dp" android:gravity="center_vertical">
+<ImageView style="@style/Tile" android:background="@drawable/t_human" android:src="@drawable/i_check" android:id="@+id/icon"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="14dp">
+<TextView style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/name" android:textStyle="bold" />
+<TextView style="@style/Quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/when" android:textSize="13.5sp" />
+</LinearLayout>
+<ae.voiceguard.app.Ribbon android:id="@+id/strip" android:layout_width="76dp" android:layout_height="36dp" android:layout_marginStart="10dp" android:importantForAccessibility="no"/>
+</LinearLayout>

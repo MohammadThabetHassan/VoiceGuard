@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getEngines, synthesize, type EngineInfo } from '../services/synthesisService'
 import { detectAudio, type DetectionResult } from '../services/detectionService'
 import { apiFetch, ApiError } from '../config/apiConfig'
+import { verdictPercent, verdictStyle } from '../services/verdict'
 
 export default function GenerateTab() {
   const [text, setText] = useState('')
@@ -215,14 +216,10 @@ export default function GenerateTab() {
           </button>
           {verdict && (
             <div
-              className={`text-sm rounded-lg p-3 ${
-                verdict.label === 'fake'
-                  ? 'bg-red-900/40 border border-red-700 text-red-300'
-                  : 'bg-green-900/40 border border-green-700 text-green-300'
-              }`}
+              className={`text-sm rounded-lg p-3 ${verdictStyle(verdict.label).box}`}
             >
-              Detector verdict: <b>{verdict.label.toUpperCase()}</b> ·{' '}
-              {Math.round(verdict.confidence * 100)}% confidence · model {verdict.model}
+              Detector verdict: <b>{verdictStyle(verdict.label).name.toUpperCase()}</b> ·{' '}
+              {verdictPercent(verdict.label, verdict.confidence)} confidence · model {verdict.model}
             </div>
           )}
         </div>

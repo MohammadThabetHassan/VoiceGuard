@@ -1,0 +1,92 @@
+<resources>
+  <string name="app_name">VoiceGuard</string>
+  <string name="setup_title">أكمل الإعداد</string>
+  <string name="setup_mic">اسمح باستخدام الميكروفون</string><string name="setup_mic_why">اختر «أثناء استخدام التطبيق». أما «هذه المرة فقط» فتنتهي.</string>
+  <string name="setup_access">شغّل مفتاح المكالمات</string><string name="setup_access_why">يمنع أندرويد التطبيقات من سماع المكالمات حتى تشغّل VoiceGuard من إمكانية الوصول.</string>
+  <string name="access_dialog">في الصفحة التالية اضغط «التطبيقات المثبتة» ثم VoiceGuard، وشغّل المفتاح في الأعلى.\n\nاترك الاختصار مغلقاً، فضغطة واحدة عليه توقف VoiceGuard أثناء المكالمة.\n\nلا يستطيع VoiceGuard قراءة شاشتك، وليس لديه اتصال بالإنترنت.</string>
+  <string name="open_settings">افتح الإعدادات</string><string name="not_now">ليس الآن</string>
+  <string name="auto">ابدأ عند بدء أي مكالمة</string><string name="auto_why">يعمل مع المكالمات الهاتفية وتطبيقات الاتصال مثل Botim.</string>
+  <string name="example_real">مثال على صوت حقيقي</string><string name="example_ai">مثال على صوت اصطناعي</string>
+  <string name="v_listening">أستمع</string><string name="v_human_live">يبدو بشرياً حتى الآن</string><string name="v_unsure_live">لست متأكداً بعد</string>
+  <string name="v_human">يبدو بشرياً</string><string name="v_unsure">لست متأكداً</string><string name="v_ai">يبدو صوتاً اصطناعياً</string><string name="v_none">الكلام قليل جداً</string>
+  <string name="d_listening">أحتاج إلى نحو 8 ثوانٍ من الكلام. دع الطرف الآخر يتحدث.</string>
+  <string name="d_human_live">ما زلت أستمع. دع الطرف الآخر يتحدث أكثر منك.</string>
+  <string name="d_unsure_live">دعه يتحدث أكثر. إن طلب مالاً أو رمزاً، فأغلق الخط واتصل به بنفسك.</string>
+  <string name="d_ai">أغلق الخط. اتصل بالشخص على رقم تعرفه من قبل. لا ترسل مالاً ولا رموزاً.</string>
+  <string name="d_human">لم أجد أي علامة على صوت اصطناعي. لكن الشخص الحقيقي قد يكذب، فتأكد بنفسك من أي طلب لمال أو رمز.</string>
+  <string name="d_unsure">لا أستطيع الجزم. اتصل بالشخص على رقم تعرفه قبل أن تفعل أي شيء.</string>
+  <string name="d_none">كان الكلام أقل من 8 ثوانٍ، فلا أستطيع الحكم على هذا الصوت.</string>
+  <string name="d_ai_file">لا تتصرف بناءً على هذه الرسالة. اتصل بالشخص على رقم تعرفه من قبل.</string>
+  <string name="warned_at">التحذير عند %1$s</string>
+  <string name="speaker_off">شغّل مكبر الصوت حتى أسمع الطرف الآخر.</string><string name="faint">لا أسمع الطرف الآخر جيداً. ارفع صوت المكالمة.</string>
+  <string name="blocked">يمنع أندرويد صوت هذه المكالمة. شغّل مفتاح المكالمات.</string>
+  <string name="stop">أوقف الاستماع</string><string name="hide">إخفاء</string>
+  <string name="checking">جارٍ الفحص</string><string name="checking_part">الجزء %1$d من %2$d</string><string name="opening">جارٍ فتح التسجيل</string>
+  <string name="bad_file">لا أستطيع فتح هذا الملف. جرّب رسالة صوتية أو ملفاً صوتياً آخر.</string><string name="silent_file">هذا التسجيل صامت أو أقصر من ثانية واحدة.</string>
+  <string name="short_file">التسجيل الأقصر من 4 ثوانٍ أصعب في الحكم. التسجيل الأطول يعطي جواباً أدق.</string>
+  <string name="weak_music">الموسيقى خلف الصوت قد تجعل صوت شخص حقيقي يبدو لي اصطناعياً.</string>
+  <string name="play">تشغيل</string><string name="pause">إيقاف مؤقت</string><string name="share">شارك النتيجة</string><string name="delete">حذف</string><string name="done">تم</string>
+  <string name="share_text">فحص VoiceGuard صوتاً: %1$s. %2$s</string><string name="share_label">افحص مع VoiceGuard</string>
+  <string name="src_call">مكالمة</string><string name="src_room">استماع مباشر</string><string name="src_file">رسالة صوتية</string>
+  <string name="ch_listen">الاستماع</string><string name="ch_warn">تحذيرات الصوت الاصطناعي</string>
+  <string name="n_listen">VoiceGuard يستمع الآن</string><string name="n_call">بدأت مكالمة</string><string name="n_call_tap">اضغط لفحص صوت الطرف الآخر.</string>
+  <string name="n_mic">اسمح لـ VoiceGuard بالميكروفون حتى يفحص المكالمات.</string>
+  <string name="mic_busy">تعذّر فتح الميكروفون. أغلق التطبيقات الأخرى التي تسجّل ثم حاول مرة أخرى.</string><string name="model_bad">تعذّر تشغيل نموذج الصوت. أعد تشغيل التطبيق.</string>
+  <string name="access_label">مفتاح مكالمات VoiceGuard</string><string name="access_short">يتيح لـ VoiceGuard سماع المكالمات على مكبر الصوت</string>
+  <string name="access_why">لا يسمح أندرويد لأي تطبيق بسماع مكالمة على مكبر الصوت إلا إذا كان هذا المفتاح مشغّلاً. لا يستطيع VoiceGuard قراءة شاشتك، ولا يحفظ أي صوت، وليس لديه اتصال بالإنترنت. اترك الاختصار مغلقاً، فضغطة واحدة عليه توقف VoiceGuard أثناء المكالمة.</string>
+  <string name="language">اللغة</string><string name="lang_phone">مثل لغة الهاتف</string>
+  <string name="how">كيف يقرر</string>
+  <string name="how_text">كل ثانيتين يفحص آخر 4 ثوانٍ. وإذا بدا معظم آخر 14 ثانية من الكلام اصطناعياً، يهتز الهاتف ويحذرك.</string>
+  <string name="limits">ما لا يستطيع فعله</string>
+  <string name="limits_text">قد يخطئ. في اختباراتنا اكتشف معظم الأصوات الاصطناعية، لكن بعضها يفلت منه، خصوصاً الأحدث. وهو أضعف مع العربية، خصوصاً على مكبر الصوت مع أصوات اصطناعية لا يعرفها. والموسيقى خلف الصوت قد تجعل صوت شخص حقيقي يبدو اصطناعياً.\n\nوهو يسمع صوتك أيضاً، فدع الطرف الآخر يتحدث. ولا يستطيع أن يعرف إن كان الشخص الحقيقي يكذب.</string>
+  <string name="privacy">الخصوصية</string>
+  <string name="privacy_text">كل شيء يجري على هذا الهاتف. ليس لدى VoiceGuard اتصال بالإنترنت، ولا يحفظ الصوت ولا يرسله. تُحفظ النتائج فقط، ويمكنك حذفها.</string>
+  <string name="wipe">احذف كل النتائج</string><string name="wiped">حُذفت كل النتائج</string>
+  <string name="about">حول التطبيق</string>
+  <string name="about_text">VoiceGuard %1$s، نسخة تجريبية للبحث. لا يجوز بيعها أو نقلها إلى الآخرين، لأن أجزاء من بيانات التدريب مخصصة للبحث فقط.\n\nبُني باستخدام ONNX Runtime ‏(MIT) و W2V-BERT 2.0 ‏(MIT). مثال الصوت الحقيقي من LibriSpeech ‏(CC BY 4.0)، والمثال الاصطناعي صُنع باستخدام Kokoro ‏(Apache 2.0).</string>
+  <string name="tap_title">اضغط لفحص صوت</string>
+  <string name="tap_sub">شغّل مكبر الصوت في المكالمة، أو قرّب الهاتف من الصوت</string>
+  <string name="tap_open">أستمع الآن. اضغط للفتح</string>
+  <string name="note_title">رسالة صوتية</string>
+  <string name="note_sub">افحص تسجيلاً</string>
+  <string name="ex_title">أمثلة</string>
+  <string name="ex_sub">اسمع الفرق</string>
+  <string name="ex_real">صوت حقيقي</string>
+  <string name="ex_ai">صوت اصطناعي</string>
+  <string name="chip_on">المكالمات محمية</string>
+  <string name="chip_off">المكالمات غير محمية</string>
+  <string name="chip_todo">أكمل الإعداد</string>
+  <string name="tab_home">الرئيسية</string>
+  <string name="tab_history">السجل</string>
+  <string name="tab_settings">الإعدادات</string>
+  <string name="history_sum">المفحوص: %1$d، والاصطناعي منها: %2$d</string>
+  <string name="history_none">ستظهر فحوصاتك هنا. تُحفظ النتائج فقط، ولا يُحفظ أي صوت.</string>
+  <string name="check_first">افحص صوتاً</string>
+  <string name="step_hang">أغلق الخط الآن</string>
+  <string name="step_wait">لا تتصرف بناءً على هذه الرسالة</string>
+  <string name="step_call">اتصل على رقم تعرفه</string>
+  <string name="step_money">لا ترسل مالاً ولا رموزاً</string>
+  <string name="calls">المكالمات</string>
+  <string name="call_switch">مفتاح المكالمات</string>
+  <string name="microphone">الميكروفون</string>
+  <string name="is_on">مفعّل</string>
+  <string name="is_off">غير مفعّل، اضغط للتفعيل</string>
+  <string name="meter_human">بشري</string>
+  <string name="meter_ai">اصطناعي</string>
+  <string name="each_bar">كل خط يمثل ربع ثانية. المستدير بشري، والمربع اصطناعي، والمفرغ غير مؤكد.</string>
+  <string name="trust">شخص تثق به</string>
+  <string name="trust_none">اختر شخصاً</string>
+  <string name="trust_why">إذا بدا الصوت اصطناعياً، فبضغطة واحدة تتصل بهذا الشخص وتسأله قبل أن تفعل أي شيء. يُحفظ هذا الرقم وحده، وعلى هذا الهاتف فقط.</string>
+  <string name="trust_remove">إزالة</string>
+  <string name="trust_bad">لا يوجد رقم هاتف لهذه الجهة.</string>
+  <string name="step_trust">اتصل بـ %1$s</string>
+  <string name="step_report">أبلغ شرطة دبي</string>
+  <string name="collecting">أجمع الصوت، %1$d من 3</string>
+  <string name="today">اليوم</string>
+  <string name="yesterday">أمس</string>
+  <string name="latest">آخر فحص</string>
+  <string name="no_app">لا يوجد تطبيق على هذا الهاتف لذلك.</string>
+  <string name="tip_1">اتفق مع عائلتك على كلمة سر. إن لم يعرفها المتصل، فأغلق الخط.</string>
+  <string name="tip_2">طلب عاجل وسري ويتعلق بالمال؟ أغلق الخط واتصل بنفسك.</string>
+  <string name="tip_3">لا يطلب البنك منك رمزاً أو كلمة سر عبر الهاتف أبداً.</string>
+</resources>

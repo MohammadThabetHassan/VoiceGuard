@@ -18,7 +18,7 @@ export type Explanation = {
 }
 
 export type DetectionResult = {
-  label: 'real' | 'fake'
+  label: 'real' | 'fake' | 'uncertain'
   confidence: number
   model: string
   latency_ms: number
@@ -33,7 +33,8 @@ export type ModelInfo = {
 
 /** Human-readable labels for the detector model keys. */
 export const MODEL_LABELS: Record<string, string> = {
-  xls_r_aasist: 'XLS-R-300M + AASIST "v9c" (flagship)',
+  w2v_bert: 'W2V-BERT 2.0 (Arabic and English)',
+  xls_r_aasist: 'XLS-R-300M + AASIST (v9c, earlier model)',
   wav2vec2_spoof: 'wav2vec2-large (anti-spoofing)',
   classical: 'Classical (SM2026 XGBoost)',
   xls_r: 'XLS-R-300M',

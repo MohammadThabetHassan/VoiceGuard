@@ -17,11 +17,13 @@
 
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 AUDIO_EXTS = {"wav", "mp3", "flac", "m4a", "ogg", "opus", "aac", "wma", "amr", "3gp"}
+WAIT_S, WAITS = 5, 120  # how long to wait for a busy server: 120 times 5 seconds
 
 
 class VoiceGuardTask:
@@ -35,7 +37,7 @@ class VoiceGuardTask:
             # default is intentionally NOT a real password — override it.
             "user": os.environ.get("VOICEGUARD_USER", "analyst"),
             "password": os.environ.get("VOICEGUARD_PASSWORD", "CHANGE_ME"),
-            "timeout": float(os.environ.get("VOICEGUARD_TIMEOUT", "30")),
+            "timeout": float(os.environ.get("VOICEGUARD_TIMEOUT", "300")),
             "logfile": os.environ.get("VOICEGUARD_IPED_LOG", ""),
         }
 
@@ -59,15 +61,37 @@ class VoiceGuardTask:
     def init(self, configuration):
         self.conf = self._cfg()
         self.token = None
-        self.flagged = 0
-        try:
-            self._authenticate()
-        except Exception as e:
-            # Don't fail init — process() will retry auth lazily and degrade gracefully.
-            print("[VoiceGuard] init: auth deferred (%s)" % str(e)[:160])
+        self.flagged = 0  # the login waits for the first audio file, see _authenticate
 
     # ---- HTTP helpers (stdlib only) ----------------------------------------------
-    def _authenticate(self):
+    # IPED runs one copy of this task per worker. They share one login, because the server
+    # allows 5 a minute, and they wait when it is busy: a file that was not checked must
+    # never look like one that passed.
+    def _shared(self, value=None):
+        case = globals().get("caseData")  # given by IPED
+        if case is None:
+            return None
+        if value is not None:
+            case.putCaseObject("voiceguard_login", value)
+        return case.getCaseObject("voiceguard_login")
+
+    def _authenticate(self, expired=None):
+        for _ in range(WAITS):
+            shared = self._shared()
+            if shared and shared.split("\n")[1] != expired:
+                self.conf["api"], self.token = shared.split("\n")
+                return
+            try:
+                self._login()
+                self._shared(self.conf["api"] + "\n" + self.token)
+                return
+            except urllib.error.HTTPError as e:
+                if e.code != 429:
+                    raise
+                time.sleep(WAIT_S)
+        raise RuntimeError("the VoiceGuard server stayed busy")
+
+    def _login(self):
         data = urllib.parse.urlencode(
             {"username": self.conf["user"], "password": self.conf["password"]}
         ).encode()
@@ -111,9 +135,10 @@ class VoiceGuardTask:
     def _detect(self, file_path):
         """POST the audio to /detect; re-auth once on 401. Returns parsed dict."""
         body, boundary = self._multipart(file_path)
-        for attempt in (1, 2):
+        expired = None
+        for _ in range(WAITS):
             if not self.token:
-                self._authenticate()
+                self._authenticate(expired)
             req = urllib.request.Request(
                 self.conf["api"] + "/detect",
                 data=body,
@@ -126,11 +151,13 @@ class VoiceGuardTask:
                 with urllib.request.urlopen(req, timeout=self.conf["timeout"]) as r:
                     return json.loads(r.read().decode())
             except urllib.error.HTTPError as he:
-                if he.code == 401 and attempt == 1:
-                    self.token = None  # token expired on a long case -> re-auth + retry
-                    continue
-                raise
-        return None
+                if he.code == 401 and expired is None:
+                    expired, self.token = self.token, None  # a long case outlives the login
+                elif he.code == 429:
+                    time.sleep(WAIT_S)
+                else:
+                    raise
+        raise RuntimeError("the VoiceGuard server stayed busy")
 
     def _is_audio(self, item):
         mt = item.getMediaType()
@@ -151,8 +178,7 @@ class VoiceGuardTask:
                 return
             result = self._detect(tmp.getAbsolutePath())
             if not result:
-                item.setExtraAttribute("voiceguard:error", "no response")
-                return
+                raise RuntimeError("no response")
             label = str(result.get("label", "unknown"))
             conf = float(result.get("confidence", 0.0))
             fake_prob = conf if label == "fake" else (1.0 - conf)
@@ -162,10 +188,13 @@ class VoiceGuardTask:
             if label == "fake":
                 item.addCategory("Deepfake Audio (VoiceGuard)")
                 self.flagged += 1
+            elif label == "uncertain":
+                item.addCategory("Unclear Audio (VoiceGuard)")
             self._log("%s -> %s (fakeProb=%.4f)" % (item.getName(), label, fake_prob))
         except Exception as e:  # never propagate into the IPED pipeline
             try:
                 item.setExtraAttribute("voiceguard:error", str(e)[:200])
+                item.addCategory("Not Checked (VoiceGuard)")
             except Exception:
                 pass
             self._log("%s -> ERROR %s" % (item.getName(), str(e)[:160]))

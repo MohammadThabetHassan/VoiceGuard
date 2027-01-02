@@ -1,0 +1,4 @@
+<resources>
+  <color name="bg">#070A1C</color><color name="nav">#0B1030</color><color name="ink">#EEF2FF</color><color name="muted">#A3AFD8</color><color name="card">#177D91FF</color><color name="edge">#2B8CA0FF</color>
+  <color name="human">#45EBCB</color><color name="unsure">#FFC857</color><color name="ai">#FF6E82</color><color name="blue">#7CC0FF</color><color name="violet">#BFA6FF</color><color name="live_ai">#C2284A</color>
+</resources>

@@ -1,4 +1,4 @@
-"""NIST SP 800-86 compliant PDF forensic report generator using ReportLab."""
+"""PDF forensic report, laid out after the NIST SP 800-86 guide, using ReportLab."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def generate_report(
 
     # Title
     story.append(Paragraph("VoiceGuard Forensic Report", styles["Title"]))
-    story.append(Paragraph("NIST SP 800-86 Compliant", styles["Normal"]))
+    story.append(Paragraph("Laid out after the NIST SP 800-86 guide", styles["Normal"]))
     story.append(Spacer(1, 0.5 * cm))
 
     # Metadata table
@@ -113,10 +113,11 @@ def generate_report(
 
     # Detection result
     story.append(Paragraph("Detection Result", styles["Heading2"]))
+    unsure = detection_result.get("label") == "uncertain"
     det_data = [
         ["Attribute", "Value"],
-        ["Label", str(detection_result.get("label", "—"))],
-        ["Confidence", f"{detection_result.get('confidence', 0):.4f}"],
+        ["Label", "not sure (no verdict)" if unsure else str(detection_result.get("label", "—"))],
+        ["Confidence", "—" if unsure else f"{detection_result.get('confidence', 0):.4f}"],
         ["Model", str(detection_result.get("model", "—"))],
         ["Latency (ms)", f"{detection_result.get('latency_ms', 0):.2f}"],
     ]
@@ -160,6 +161,8 @@ def generate_report(
             ["VoiceGuard Version", str(model_meta.get("app_version", "—"))],
             ["Checkpoint SHA-256", str(model_meta.get("checkpoint_sha256") or "unavailable")],
         ]
+        if model_meta.get("second_opinion_sha256"):
+            mm.append(["Second detector SHA-256", str(model_meta["second_opinion_sha256"])])
         mt = Table(mm, colWidths=[5 * cm, 12 * cm])
         mt.setStyle(
             TableStyle(

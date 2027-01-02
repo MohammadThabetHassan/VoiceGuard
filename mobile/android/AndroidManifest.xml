@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No INTERNET permission on purpose: nothing this app hears can leave the phone. build.sh stops if one appears. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ae.voiceguard.app" android:versionCode="3" android:versionName="0.3">
+  <!-- shortcut: Android 12 and newer only (the call listener needs it), add a poll for older phones when somebody has one. -->
+  <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="31"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+  <application android:label="@string/app_name" android:icon="@mipmap/icon" android:allowBackup="false" android:supportsRtl="true" android:theme="@style/App" android:extractNativeLibs="true">
+    <activity android:name=".Home" android:exported="true" android:launchMode="singleTask">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <activity android:name=".LiveScreen" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:exported="false" android:launchMode="singleTask" android:showWhenLocked="true" android:turnScreenOn="true"/>
+    <activity android:name=".ResultScreen" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:exported="true" android:label="@string/share_label" android:launchMode="singleTop">
+      <intent-filter android:label="@string/share_label">
+        <action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="audio/*"/><data android:mimeType="video/*"/><data android:mimeType="application/ogg"/>
+      </intent-filter>
+    </activity>
+    <service android:name=".Guard" android:exported="false" android:foregroundServiceType="microphone"/>
+    <service android:name=".Access" android:exported="true" android:label="@string/access_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/access"/>
+    </service>
+  </application>
+</manifest>

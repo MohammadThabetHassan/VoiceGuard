@@ -38,8 +38,8 @@ function ResultPanel({ result }: { result: WatermarkVerifyResult }) {
       k: 'Spectral watermark',
       v: result.spectral_checked
         ? result.spectral_detected
-          ? `detected (corr ${result.spectral_correlation?.toFixed(4)})`
-          : `not detected (corr ${result.spectral_correlation?.toFixed(4)})`
+          ? `found (score ${result.spectral_correlation?.toFixed(1)}, needs 7)`
+          : `not found (score ${result.spectral_correlation?.toFixed(1)}, needs 7)`
         : 'not checked — paste the watermark ID from the Generate tab',
     },
     {

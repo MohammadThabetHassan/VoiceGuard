@@ -7,7 +7,7 @@ const MAX = 50
 export type HistoryEntry = {
   ts: number
   filename: string
-  label: 'real' | 'fake'
+  label: 'real' | 'fake' | 'uncertain'
   confidence: number
   model: string
   latency_ms: number

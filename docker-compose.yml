@@ -13,6 +13,7 @@ services:
       - PDPL_MAX_AGE_SECONDS=${PDPL_MAX_AGE_SECONDS:-60}
       # Point at a checkpoint inside the mounted ./checkpoints volume. Without one,
       # detection answers 503 instead of guessing.
+      - W2V_BERT_PATH=${W2V_BERT_PATH:-}
       - XLS_R_AASIST_PATH=${XLS_R_AASIST_PATH:-}
       - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
     volumes:

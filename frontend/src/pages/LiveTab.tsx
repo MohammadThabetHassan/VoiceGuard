@@ -5,6 +5,7 @@ import {
   type StreamStatus,
 } from '../services/streamingService'
 import { hasToken } from '../config/apiConfig'
+import { verdictPercent, verdictStyle } from '../services/verdict'
 
 const MAX_TIMELINE = 40
 
@@ -19,23 +20,16 @@ const STATUS_LABEL: Record<StreamStatus, string> = {
 }
 
 function VerdictCard({ event }: { event: StreamEvent }) {
-  const pct = Math.round(event.confidence * 100)
-  const fake = event.label === 'fake'
+  const { name, text, border } = verdictStyle(event.label)
   return (
     <div
-      className={`flex flex-col items-center gap-2 p-6 rounded-xl border-2 bg-gray-800 ${
-        fake ? 'border-red-500' : 'border-green-500'
-      }`}
+      className={`flex flex-col items-center gap-2 p-6 rounded-xl border-2 bg-gray-800 ${border}`}
     >
-      <span className={`text-5xl font-bold font-mono ${fake ? 'text-red-400' : 'text-green-400'}`}>
-        {pct}%
+      <span className={`text-5xl font-bold font-mono ${text}`}>
+        {verdictPercent(event.label, event.confidence)}
       </span>
-      <span
-        className={`text-lg font-semibold uppercase tracking-widest ${
-          fake ? 'text-red-400' : 'text-green-400'
-        }`}
-      >
-        {event.label}
+      <span className={`text-lg font-semibold uppercase tracking-widest ${text}`}>
+        {name}
       </span>
       <span className="text-xs text-gray-500">
         window #{event.window_id} · {event.model ?? 'model'}
@@ -52,15 +46,15 @@ function Timeline({ events }: { events: StreamEvent[] }) {
         {events.map((e) => (
           <div
             key={e.window_id}
-            className={`flex-1 rounded-sm ${e.label === 'fake' ? 'bg-red-500' : 'bg-green-500'}`}
+            className={`flex-1 rounded-sm ${verdictStyle(e.label).bar}`}
             style={{ height: `${Math.max(15, e.confidence * 100)}%`, opacity: 0.45 + e.confidence * 0.55 }}
-            title={`#${e.window_id} ${e.label} ${(e.confidence * 100).toFixed(0)}%`}
+            title={`#${e.window_id} ${verdictStyle(e.label).name} ${verdictPercent(e.label, e.confidence)}`}
           />
         ))}
       </div>
       <p className="text-[11px] text-gray-600">
         Each bar re-scores the session from the moment you pressed Start (first at 3s, then
-        every ~2s) — green real, red fake.
+        every ~2s) — green real, amber not sure, red fake.
       </p>
     </div>
   )

@@ -3,6 +3,26 @@
 > Canonical results live in the [README](../README.md#-results) and
 > [CHANGELOG](../CHANGELOG.md). This file is a concise summary.
 
+## The new detector: Arabic, shouting and phone sound (31 December 2026)
+
+A second detector, **W2V-BERT 2.0 with a small attention head, scoring pieces of 4 s** (`w2v_bert`), is trained for Arabic, for people who shout or stand far from the phone, and for sound that went through a phone's loudspeaker. It answers "not sure" between two lines instead of guessing. Every mark was written down before its test.
+
+| Test | New detector | Earlier detector v9c |
+|---|---|---|
+| ArA-DF 2026 contest tests, equal error rate ³ | **2.2% and 1.7%** | not measured |
+| ArFake (Emirati), equal error rate | **2.7%** | |
+| Real clips of Emirati TV called fake | **1 of 627** | 276 of 627 |
+| Clones from XTTS and IndexTTS-2 caught (whole clips) | **100 and 100 of 100** | 90 and 97 of 100 |
+| ElevenLabs v4, voices kept out of the training | **1,073 of 1,073** | |
+| People shouting at home (BERSt, 10 sealed people), called fake | **0 of 81** stretches (43 before this version) | |
+| Strong anger, 24 actors never trained on (RAVDESS), called fake | **0 of 96** (31 before) | |
+
+³ The contest's published baseline of the same type as v9c (XLS-R with AASIST): 14.5% and 27.1% ([arXiv 2610.08844](https://arxiv.org/abs/2610.08844)).
+
+**Weak spots:** music behind a voice (13 of 100 real voices with film music called fake), some Arabic systems (AFAD: 475 of 600 AI clips caught). It has **not** been measured on the official ASVspoof 2021 LA evaluation yet; the figures below are those of v9c. **The model files are not published**: parts of the training data are licensed for research only.
+
+The phone version of it, with all its marks: [`mobile/android/RULE.md`](../mobile/android/RULE.md).
+
 ## Detection (official ASVspoof 2021 LA, full 181,566-trial eval)
 
 > **Single source of truth:** [`RESULTS_canonical.md`](RESULTS_canonical.md),

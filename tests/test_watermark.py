@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from voiceguard.watermark.c2pa_watermark import (
     MIN_INAUDIBLE_CARRIER_HZ,
@@ -58,16 +59,42 @@ def test_embed_different_ids_differ():
 def test_detect_watermark_present():
     audio = make_audio()
     watermarked, wid = embed(audio, sr=SR, amplitude=0.1)
-    detected, corr = detect(watermarked, sr=SR, watermark_id=wid, threshold=0.01)
+    detected, _ = detect(watermarked, sr=SR, watermark_id=wid)
     assert detected is True
-    assert corr > 0.0
 
 
 def test_detect_wrong_id_not_detected():
     audio = make_audio()
     watermarked, _ = embed(audio, sr=SR, watermark_id="correct-id", amplitude=0.1)
-    detected, corr = detect(watermarked, sr=SR, watermark_id="wrong-id", threshold=0.1)
+    detected, corr = detect(watermarked, sr=SR, watermark_id="wrong-id")
     assert detected is False
+
+
+def _speechlike(seconds: float, sr: int = 48000) -> np.ndarray:
+    """Loud below 1 kHz and silent above 12 kHz, like 24 kHz speech brought to 48 kHz."""
+    from scipy.signal import butter, sosfilt
+
+    noise = np.random.default_rng(1).normal(size=int(sr * seconds))
+    low = sosfilt(butter(4, 1000, fs=sr, output="sos"), noise)
+    return (0.2 * low / low.std()).astype(np.float32)
+
+
+@pytest.mark.parametrize("change", ["none", "cut", "padded", "quieter", "16 bit"])
+def test_api_strength_mark_is_found_in_loud_speech(change):
+    marked, wid = embed(_speechlike(3), sr=48000, amplitude=0.003)
+    got = {
+        "none": marked,
+        "cut": marked[4801:],
+        "padded": np.r_[np.zeros(1105, np.float32), marked],
+        "quieter": marked / 2,
+        "16 bit": np.round(marked * 32767) / 32767,
+    }[change]
+    assert detect(got, sr=48000, watermark_id=wid)[0]
+    assert not detect(got, sr=48000, watermark_id="another id")[0]
+
+
+def test_unmarked_speech_has_no_mark():
+    assert not detect(_speechlike(3), sr=48000, watermark_id="any id")[0]
 
 
 def test_detect_returns_float_correlation():
@@ -105,9 +132,8 @@ def test_ensure_carrier_sr_keeps_carrier_inaudible_on_24k():
     assert wm_sr >= 36000
     assert _clamp_carrier(18000.0, wm_sr) >= MIN_INAUDIBLE_CARRIER_HZ
     marked, wid = embed(wm_audio, sr=wm_sr, amplitude=0.003)
-    detected, corr = detect(marked, sr=wm_sr, watermark_id=wid, threshold=0.01)
+    detected, _ = detect(marked, sr=wm_sr, watermark_id=wid)
     assert detected is True
-    assert corr > 0.0
 
 
 def test_ensure_carrier_sr_noop_when_rate_sufficient():

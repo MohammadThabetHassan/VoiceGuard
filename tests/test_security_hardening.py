@@ -180,11 +180,12 @@ async def test_watermark_verify_requires_auth():
 async def test_watermark_verify_spectral_roundtrip(auth_client):
     """Embed → verify closes the provenance loop: the keyed mark must be found
     with the right watermark_id and missed with a wrong one."""
-    from voiceguard.watermark.c2pa_watermark import embed
+    from voiceguard.watermark.c2pa_watermark import embed, ensure_carrier_sr
 
-    sr = 22050
+    sr = 24000
     audio = (0.2 * np.sin(2 * np.pi * 440 * np.arange(sr * 2) / sr)).astype(np.float32)
-    marked, watermark_id = embed(audio, sr=sr, amplitude=0.01)
+    audio, sr = ensure_carrier_sr(audio, sr)  # as /synthesize does
+    marked, watermark_id = embed(audio, sr=sr, amplitude=0.003)
     buf = io.BytesIO()
     sf.write(buf, marked, sr, format="WAV")
 

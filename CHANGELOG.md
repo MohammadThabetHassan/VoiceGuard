@@ -7,7 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Android app** (`mobile/android`): listens to calls on speaker, warns when the voice sounds AI-made,
+  checks shared voice notes. Runs on the phone alone, without internet permission. English and Arabic.
+  Version 0.3 also judges calls that are turned down, and asks for more volume when it can hardly hear the caller.
+- **`w2v_bert`, a second detector** for Arabic, shouted and distant speech and phone loudspeakers. It scores
+  levelled 4 s pieces and answers "not sure" between two lines set in its `config.json`. It is used when
+  `W2V_BERT_PATH` is set; v9c (`xls_r_aasist`) stays the fallback. The model file is not in the repository.
+- "Not sure" as an answer in the API, the web app and the PDF report.
+- **"How AI-made each moment sounds"** for `w2v_bert`, over the whole recording (`/explain`, `/detect?explain=true`,
+  method `pieces`). It was occlusion over the first 3 s.
+
 ### Fixed
+- **The hidden watermark is found again.** The check compared the mark with the whole loudness of the speech and
+  missed 13 of 24 fresh files. It now levels every frequency first and looks at every shift: 24 of 24, also after
+  MP3, a cut start or half the volume. `spectral_correlation` is now a score; above 7 counts as found.
+- **IPED plugin**: on a machine with many workers no audio was checked, because each worker logged in by itself
+  and the server allows 5 logins a minute. The workers now share one login and wait for a busy server; files
+  that were not checked get their own category; the timeout is 300 s, not 30.
+- The PDF report says it is laid out after the NIST SP 800-86 guide. It said "compliant", which nobody certifies.
 - **No detector, no verdict.** With no model file, `model=classical` and both live streams
   answered "real, 50%" for any audio. They now answer 503, or close the stream with
   code 1011 and a reason. A stream that holds only silence gives no verdict.
