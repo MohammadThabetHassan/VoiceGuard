@@ -47,7 +47,7 @@ classical baseline was accepted at **IEEE SM2026**.
 - 🛡️ **Detection** — production **XLS-R-300M + AASIST** model (official ASVspoof 2021 LA eval EER **2.84%**, v9c) that *also* catches modern English voice clones and premium TTS, with DSFNet, Wav2Vec2/WavLM, and a classical XGBoost baseline all selectable. An input-quality guard rejects silent / too-short clips instead of guessing.
 - 🌍 **Real-world robustness** — hardened against out-of-distribution TTS engines and noisy / telephony / short audio, with the limits *measured and documented*, not hidden (see [Results](#-results)).
 - 🎙️ **Live microphone streaming** — the web app's **Live tab** streams your mic over WebSocket and shows a live real/fake verdict that re-scores the session from its start as more audio arrives (first verdict at 3s; see [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for why not sliding windows).
-- 🔍 **Explainability** — occlusion attribution (each time segment is silenced in turn and the clip re-scored) shows *which moments* drove the verdict. For the production model this covers the first 3 s in 6 segments (forward-only, so it takes seconds rather than minutes on CPU); an Integrated-Gradients implementation lives in `voiceguard.xai.ssl_explain` but is not wired to the API.
+- 🔍 **Explainability** — the new detector shows *how AI-made each moment sounds* over the whole recording, so an AI part inside a real recording stands out. v9c is explained by occlusion (each time segment is silenced in turn and the clip re-scored) over the first 3 s; an Integrated-Gradients implementation lives in `voiceguard.xai.ssl_explain` but is not wired to the API.
 - 🗣️ **Synthesis + watermarking** — multi-engine Generate: local **Kokoro-82M** preset voices and optional **zero-shot voice cloning** (XTTS v2 / IndexTTS-2, admin-only) from a reference clip; every clip is spectrally watermarked as AI-generated and C2PA-signed. The **Verify tab** (`POST /watermark/verify`) closes the loop: prove any clip's provenance back. See [docs/SYNTHESIS_ENGINES.md](docs/SYNTHESIS_ENGINES.md).
 - 🧾 **Forensics** — SHA-256 chain-of-custody and NIST SP 800-86 PDF reports.
 - ☎️ **VoIP** — Twilio Media Streams bridge for live call screening.
@@ -165,7 +165,7 @@ flowchart LR
     end
     UI -->|audio| API
     D --> SSL & ALT
-    X -->|occlusion, first 3 s| SSL
+    X -->|per moment| SSL
     S -->|Kokoro-82M + watermark| MEDIA[("/api/media")]
     F -->|SHA-256 chain · PDF| MEDIA
     SSL --> R["label · confidence · explanation"]
@@ -189,7 +189,7 @@ VoiceGuard/
 │   ├── watermark/         #   spectral watermark embed/verify + C2PA signing
 │   ├── forensics/         #   SHA-256 chain-of-custody, NIST SP 800-86 PDF reports
 │   ├── voip/              #   Twilio Media Streams bridge
-│   └── xai/               #   Integrated Gradients, Grad-CAM, SHAP helpers (the API serves occlusion)
+│   └── xai/               #   Integrated Gradients, Grad-CAM, SHAP helpers (the API serves piece scores and occlusion)
 ├── frontend/              # React 18 + Vite + Tailwind web app
 ├── edge/                  # 0.62 MB ONNX INT8 runtime (onnxruntime + numpy, no torch)
 ├── integrations/iped/     # IPED digital-forensics pipeline add-on
@@ -233,11 +233,11 @@ Self-hosted deployment (Nginx + systemd) is scripted in [`deploy/`](deploy/).
 
 [`mobile/android`](mobile/android) listens to a call on speaker and warns when the voice sounds AI-made. It runs on the phone alone, without internet access, and never stores sound. English and Arabic. How it decides, with all results and weak spots: [RULE.md](mobile/android/RULE.md). The model file is not published, because parts of its training data are for research only.
 
-| “I'm not Lina” (English, 90 s) | «أنا مو أبوكي» (Syrian Arabic, English subtitles, 95 s) |
-|---|---|
-| [![A girl's copied voice, and the warning on the phone](assets/android-demo.jpg)](assets/android-demo.mp4) | [![A father's copied voice, and the warning on the phone, in Arabic](assets/android-demo-ar.jpg)](assets/android-demo-ar.mp4) |
+| “I'm not Lina” (English, 90 s) | «أنا مو أبوكي» (Syrian Arabic, English subtitles, 95 s) | «خمسمية درهم بس» (Gulf Arabic, English subtitles, 88 s) |
+|---|---|---|
+| [![A girl's copied voice, and the warning on the phone](assets/android-demo.jpg)](assets/android-demo.mp4) | [![A father's copied voice, and the warning on the phone, in Arabic](assets/android-demo-ar.jpg)](assets/android-demo-ar.mp4) | [![A son's copied voice asks for 500 dirhams, and the warning on the phone, in Arabic](assets/android-demo-gulf.jpg)](assets/android-demo-gulf.mp4) |
 
-> Click a picture for the film, with sound. The stories are made up. All voices are AI-made with ElevenLabs, from voices it offers to everyone; we copied nobody. The app's screen is a real recording of a staged call on a Galaxy S22 Ultra, with the sound added from the original files. VoiceGuard is a research prototype and can be wrong. Arabic AI voices are still harder for it, and it has not been tested on real children's voices.
+> Click a picture for the film, with sound. The stories are made up. All voices are AI-made with ElevenLabs, from voices it offers to everyone; we copied nobody. The app's screen is a real recording of a staged call on a Galaxy S22 Ultra, with the sound added from the original files. VoiceGuard is a research prototype and can be wrong. Arabic AI voices are still harder for it: it did not catch the voice of the third film in every try. It has not been tested on real children's voices.
 
 ### Three ways to run it
 
@@ -273,7 +273,7 @@ development zero-config.
 |--------|----------|-------------|:----:|
 | `POST` | `/token` | OAuth2 password → JWT (carries a `role` claim) | — |
 | `POST` | `/detect` | Audio → verdict (`?model=`, `?explain=true`) | 🔑 |
-| `POST` | `/explain` | Per-moment occlusion attribution (first 3 s for XLS-R + AASIST and the other SSL / DSFNet models; first 10 s for `classical` and `wav2vec2_spoof`) | 🔑 |
+| `POST` | `/explain` | How AI-made each moment sounds (`w2v_bert`, whole recording); occlusion for the other models (first 3 s for XLS-R + AASIST and the other SSL / DSFNet models, first 10 s for `classical` and `wav2vec2_spoof`) | 🔑 |
 | `POST` | `/synthesize` | Text → watermarked speech (voice *cloning* is admin-only + quota'd) | 🔑 |
 | `POST` | `/watermark/verify` | Provenance check: spectral watermark + C2PA manifest | 🔑 |
 | `POST` | `/forensic/report` | NIST SP 800-86 PDF report (audio metadata, model + checkpoint hash) | 🔑 |
@@ -340,6 +340,7 @@ Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and our
 | **Mohammad Thabet Hassan** | Detection architecture, FastAPI backend, CI/CD, deployment |
 | **Fahad Sadek Al-Jazzeri** | Feature extraction, classical ML, SSL models, evaluation |
 | **Ahmed Sami Alameri** | React frontend, synthesis, watermarking, VoIP, forensics, XAI |
+| **Omar Alraas** | Project team |
 
 **Supervisor:** [Dr. Arash Kermani Kolankeh](https://github.com/arashkermaniprojects) · **Institution:** Canadian University Dubai · **2025–2026**
 
