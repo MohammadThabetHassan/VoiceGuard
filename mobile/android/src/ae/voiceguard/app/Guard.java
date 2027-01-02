@@ -14,7 +14,9 @@ public class Guard extends Service {
     /** What is going on, for the screen, the badge and the notification. Null when not listening. */
     static final class State {
         final Track track = new Track(); final long since = SystemClock.elapsedRealtime();
-        volatile int verdict = Live.LISTENING, warned = -1; volatile double score = Double.NaN; volatile int pieces; volatile boolean call, speakerOff, blocked;
+        volatile int verdict = Live.LISTENING, warned = -1; volatile double score = Double.NaN; volatile int pieces, heard, still; volatile boolean call, speakerOff, blocked;
+        /** 20 seconds on speaker without three clear pieces, or none since then: most likely the call is too quiet. */
+        boolean faint() { return call && !speakerOff && !blocked && warned < 0 && (verdict == Live.LISTENING ? heard : still) >= 40; }
         int seconds() { return (int) ((SystemClock.elapsedRealtime() - since) / 1000); }
     }
     static volatile State now;
@@ -85,10 +87,10 @@ public class Guard extends Service {
                 s.blocked = nothing || f != null && f.isClientSilenced();
                 if (s.speakerOff || s.blocked) { s.track.add(-120); s.track.add(-120); s.track.mark(2, Track.QUIET); continue; }
                 float[] x = new float[HALF]; for (int i = 0; i < HALF; i++) x[i] = b[i] / 32768f;
-                s.track.add(Live.db(x, 0, HALF / 2)); s.track.add(Live.db(x, HALF / 2, HALF / 2)); float[] piece = live.hear(x);
+                s.track.add(Live.db(x, 0, HALF / 2)); s.track.add(Live.db(x, HALF / 2, HALF / 2)); float[] piece = live.hear(x); s.heard++; s.still++;
                 if (piece == null) { if (live.idle()) s.track.mark(8, Track.QUIET); continue; }
-                long began = SystemClock.elapsedRealtime(); double score = d.score(piece); s.track.mark(8, Track.kind(score, Live.WARN)); boolean alarm = live.add(score); int before = s.verdict; s.pieces++; s.score = live.score(); s.verdict = live.verdict();
-                Log.i("VoiceGuard", "piece " + String.format(java.util.Locale.US, "%.2f", score) + " loud " + Math.round(Live.db(piece, 0, piece.length)) + " verdict " + s.verdict + " in " + (SystemClock.elapsedRealtime() - began) + " ms"); // a number, never sound
+                long began = SystemClock.elapsedRealtime(); double score = d.score(piece); s.track.mark(8, live.clear() || score > Live.WARN ? Track.kind(score, Live.WARN) : Track.QUIET); boolean alarm = live.add(score); int before = s.verdict; if (live.clear()) s.still = 0; s.pieces = live.count(); s.score = live.score(); s.verdict = live.verdict();
+                Log.i("VoiceGuard", "piece " + String.format(java.util.Locale.US, "%.2f", score) + (live.clear() ? " clear" : " faint") + " loud " + Math.round(Live.db(piece, 0, piece.length)) + " verdict " + s.verdict + " in " + (SystemClock.elapsedRealtime() - began) + " ms"); // a number, never sound
                 if (alarm) warn(s);
                 if (s.verdict != before) note(this).notify(NOTE, status());
             }

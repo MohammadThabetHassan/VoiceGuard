@@ -36,7 +36,7 @@ public class LiveScreen extends Screen {
         }
         int l = look(s); if (l != look) { look = l; Look.fade(glow, l); orb().state(l); if (l == Live.AI) small(); }
         boolean ai = l == Live.AI; orb().live(s.track); text(R.id.verdict).setText(word(l)); show(R.id.steps, ai); if (ai) text(R.id.step_who).setText(Trust.line(this));
-        text(R.id.what).setText(s.warned >= 0 ? getString(R.string.warned_at, clock(s.warned)) : getString(s.blocked && s.call && !Access.on() ? R.string.blocked : s.speakerOff ? R.string.speaker_off : l == Live.UNSURE ? R.string.d_unsure_live : l == Live.HUMAN ? R.string.d_human_live : R.string.d_listening)); if (l == Live.LISTENING && s.pieces > 0 && s.pieces < 3 && !s.speakerOff && !s.blocked) text(R.id.what).setText(getString(R.string.collecting, s.pieces));
+        text(R.id.what).setText(s.warned >= 0 ? getString(R.string.warned_at, clock(s.warned)) : getString(s.blocked && s.call && !Access.on() ? R.string.blocked : s.speakerOff ? R.string.speaker_off : s.faint() ? R.string.faint : l == Live.UNSURE ? R.string.d_unsure_live : l == Live.HUMAN ? R.string.d_human_live : R.string.d_listening)); if (l == Live.LISTENING && s.pieces > 0 && s.pieces < 3 && !s.speakerOff && !s.blocked && !s.faint()) text(R.id.what).setText(getString(R.string.collecting, s.pieces));
         text(R.id.time).setText(clock(s.seconds())); double n = s.score; if (Double.isNaN(n)) ((Meter) findViewById(R.id.meter)).collect(Math.min(3, s.pieces)); else if (n != needle) { needle = n; findViewById(R.id.ends).setVisibility(View.VISIBLE); ((Meter) findViewById(R.id.meter)).show(n, Live.WARN); } return true;
     }
 }

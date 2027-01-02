@@ -51,9 +51,9 @@ public class Access extends AccessibilityService {
             place.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; place.y = (int) (96 * dp); badge.setOnTouchListener(new Drag()); badge.setOnClickListener(v -> startActivity(new Intent(this, LiveScreen.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
             w.addView(badge, place); shown = -1;
         }
-        int key = s.verdict * 4 + (s.speakerOff ? 1 : 0) + (s.blocked ? 2 : 0); if (key == shown) return; shown = key; Context t = Prefs.wrap(this);
+        int key = s.verdict * 8 + (s.speakerOff ? 1 : 0) + (s.blocked ? 2 : 0) + (s.faint() ? 4 : 0); if (key == shown) return; shown = key; Context t = Prefs.wrap(this);
         int l = LiveScreen.look(s); boolean ai = l == Live.AI; int[] c = Look.OF[l]; GradientDrawable g = ai ? new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFF5D73, 0xFFB01E50}) : new GradientDrawable(); if (!ai) { g.setColor(0xF20E1538); g.setStroke((int) (1.5f * dp), c[1]); } g.setCornerRadius(24 * dp); badge.setBackground(g);
-        String word = s.speakerOff && !ai ? t.getString(R.string.speaker_off) : t.getString(LiveScreen.word(l)); SpannableStringBuilder x = new SpannableStringBuilder(ai ? word : "\u25CF  " + word); x.setSpan(new StyleSpan(Typeface.BOLD), 0, x.length(), 0); if (!ai) x.setSpan(new ForegroundColorSpan(c[1]), 0, 1, 0);
+        String word = s.speakerOff && !ai ? t.getString(R.string.speaker_off) : t.getString(s.faint() ? R.string.faint : LiveScreen.word(l)); SpannableStringBuilder x = new SpannableStringBuilder(ai ? word : "\u25CF  " + word); x.setSpan(new StyleSpan(Typeface.BOLD), 0, x.length(), 0); if (!ai) x.setSpan(new ForegroundColorSpan(c[1]), 0, 1, 0);
         if (ai) { x.setSpan(new RelativeSizeSpan(1.3f), 0, word.length(), 0); x.append("\n" + t.getString(R.string.d_ai)); } badge.setText(x); badge.announceForAccessibility(x);
     }
     private void hide() { if (badge != null) getSystemService(WindowManager.class).removeView(badge); badge = null; }

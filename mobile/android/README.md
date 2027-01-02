@@ -8,6 +8,7 @@ Listens to a call on speaker, or checks a voice note, and says whether the voice
 
 - Starts by itself when a call begins, in the phone app or in a call app, and shows a badge on top of it.
 - When the voice sounds AI-made: the phone vibrates, a dark screen lights up, and a red page says what to do.
+- When the call is too quiet to judge, it asks you to turn the volume up.
 - Checks voice notes, audio files and videos shared from any app.
 - Keeps a history of the results. English and Arabic.
 

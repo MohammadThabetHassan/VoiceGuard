@@ -18,7 +18,7 @@
   <string name="d_none">There were less than 8 seconds of talking, so I can’t judge this voice.</string>
   <string name="d_ai_file">Don’t act on this message. Call the person on a number you already know.</string>
   <string name="warned_at">Warning at %1$s</string>
-  <string name="speaker_off">Put the call on speaker, so I can hear the other person.</string>
+  <string name="speaker_off">Put the call on speaker, so I can hear the other person.</string><string name="faint">I can hardly hear the other person. Turn the call volume up.</string>
   <string name="blocked">Android is blocking the sound of this call. Turn on the call switch.</string>
   <string name="stop">Stop listening</string><string name="hide">Hide</string>
   <string name="checking">Checking</string><string name="checking_part">Part %1$d of %2$d</string><string name="opening">Opening the recording</string>
