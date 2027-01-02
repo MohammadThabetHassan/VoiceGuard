@@ -63,8 +63,8 @@ IPED case run ──▶ VoiceGuardTask (per item, audio only) ──HTTP──�
    | env var | default | meaning |
    |---|---|---|
    | `VOICEGUARD_API` | `http://127.0.0.1:8000` | server base URL (auto-detects `/api`*) |
-   | `VOICEGUARD_USER` / `VOICEGUARD_PASSWORD` | `admin` / `voiceguard2026` | API credentials |
-   | `VOICEGUARD_TIMEOUT` | `30` | per-request timeout (s) |
+   | `VOICEGUARD_USER` / `VOICEGUARD_PASSWORD` | `analyst` / none | API credentials, must be set |
+   | `VOICEGUARD_TIMEOUT` | `300` | per-request timeout (s); a minute of sound takes about half a minute on a laptop |
    | `VOICEGUARD_IPED_ENABLED` | `true` | disable without removing the task |
 
 6. Run IPED normally. Audio items get the columns/category above; open the
@@ -90,7 +90,11 @@ Processing is headless (CLI/`iped.exe`); these results are reviewed in the GUI a
 ## Robustness (forensic-safe by design)
 
 - `process()` **never raises** — any failure is recorded as `voiceguard:error` on the
-  item and skipped, so a detector hiccup can't abort the evidence-processing job.
+  item, so a detector hiccup can't abort the evidence-processing job. The item also gets the
+  category **"Not Checked (VoiceGuard)"**, so it can't be mistaken for one that passed.
+- All IPED workers **share one login** and **wait when the server is busy** (HTTP 429, up to 10
+  minutes). Before 2 January 2027 each worker logged in by itself, hit the server's limit of 5
+  logins a minute, and the audio stayed unchecked.
 - Every HTTP call has a **timeout**; a hung server can't stall IPED threads.
 - The JWT is **re-acquired on 401** (long cases outlive the token) and the request retried once.
 - `getMediaType()` is null-guarded (falls back to file extension).
@@ -119,3 +123,7 @@ All audio classified correctly, the text note skipped, and the **3 fakes auto-bo
 under *"VoiceGuard - Suspected Deepfake Audio"*. The full server model **v9c** (via the
 API) was used, so even premium ElevenLabs was caught. Set `VOICEGUARD_IPED_LOG` to write
 this per-item audit trail to a file.
+
+**Again on 2 January 2027**, IPED 4.3.1 on Windows with its own Python, and the new detector
+(`w2v_bert`): an ElevenLabs, an XTTS and an IndexTTS-2 voice were marked and bookmarked, two real
+people passed (one recording of a minute), the text note was skipped.

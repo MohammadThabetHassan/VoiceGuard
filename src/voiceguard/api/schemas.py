@@ -110,7 +110,7 @@ class WatermarkVerifyResult(BaseModel):
     )
     spectral_detected: bool = False
     spectral_correlation: float | None = Field(
-        None, description="Normalised cross-correlation against the keyed carrier"
+        None, description="Best match, in standard deviations of a chance match (found above 7)"
     )
     # C2PA manifest (cryptographic provenance), independent of watermark_id.
     c2pa_has_manifest: bool = False

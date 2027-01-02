@@ -1,4 +1,4 @@
-"""NIST SP 800-86 compliant PDF forensic report generator using ReportLab."""
+"""PDF forensic report, laid out after the NIST SP 800-86 guide, using ReportLab."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def generate_report(
 
     # Title
     story.append(Paragraph("VoiceGuard Forensic Report", styles["Title"]))
-    story.append(Paragraph("NIST SP 800-86 Compliant", styles["Normal"]))
+    story.append(Paragraph("Laid out after the NIST SP 800-86 guide", styles["Normal"]))
     story.append(Spacer(1, 0.5 * cm))
 
     # Metadata table

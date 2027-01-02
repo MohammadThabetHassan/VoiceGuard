@@ -12,7 +12,7 @@ vi.mock('../services/provenanceService', async (importOriginal) => ({
 const verified: WatermarkVerifyResult = {
   spectral_checked: true,
   spectral_detected: true,
-  spectral_correlation: 0.1234,
+  spectral_correlation: 48.23,
   c2pa_has_manifest: true,
   c2pa_validation_state: 'Trusted',
   c2pa_ai_generated: true,
@@ -48,7 +48,7 @@ describe('VerifyTab', () => {
     await waitFor(() => {
       expect(screen.getByText(/VoiceGuard-generated/i)).toBeTruthy()
     })
-    expect(screen.getByText(/detected \(corr 0\.1234\)/i)).toBeTruthy()
+    expect(screen.getByText(/^found \(score 48\.2, needs 7\)$/)).toBeTruthy()
     expect(verifyMock).toHaveBeenCalledOnce()
   })
 

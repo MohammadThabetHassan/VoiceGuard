@@ -73,6 +73,25 @@ def test_pieces_cover_the_whole_recording_at_one_level():
     assert torch.allclose(model.heard[-1], (tail - tail.mean()) / tail.std(), atol=1e-3)
 
 
+def test_explanation_points_at_the_ai_part():
+    wav = torch.randn(1, 20 * 16000)  # pieces start at 0, 2, 4 ... 16 s
+    e = api._explain_pieces(Stub([-5, -5, -5, 9, 9, -5, -5, -5, -5], CFG), wav)
+    assert (e.method, len(e.attribution_frames)) == ("pieces", 2000)
+    assert [(s.start_s, s.end_s) for s in e.top_segments] == [(8.0, 10.0)]
+    assert max(e.attribution_frames[:600]) == 0  # the real part before it
+
+
+def test_explanation_of_a_real_recording_is_empty():
+    e = api._explain_pieces(Stub([-2.0, 0.5, -1.0], CFG), torch.randn(1, 8 * 16000))
+    assert e.top_segments == []
+    assert set(e.attribution_frames) == {0.0}
+
+
+def test_short_recording_is_explained_to_its_end():
+    e = api._explain_pieces(Stub([6.0], CFG), torch.randn(1, 20000))
+    assert (len(e.attribution_frames), e.top_segments[0].end_s) == (125, 1.25)
+
+
 def test_short_recording_is_padded_once():
     model = Stub([2.0], CFG)
     api._ssl_fake_prob(model, torch.randn(1, 20000), "xls_r_aasist")

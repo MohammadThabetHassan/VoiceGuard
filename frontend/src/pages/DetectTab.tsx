@@ -33,12 +33,15 @@ function AttributionView({
   label: string
 }) {
   const { attribution_frames: frames, top_segments: segments, method, frame_duration_ms } = explanation
-  const { name, bar: barColor, text: accentText } = verdictStyle(label)
+  // Piece scores say how AI-made each moment sounds, whatever the verdict; the older methods
+  // say what pushed the verdict one way.
+  const pieces = method === 'pieces'
+  const { name, bar: barColor, text: accentText } = verdictStyle(pieces ? 'fake' : label)
 
   // Total clip duration (frames × frame length) → for the time axis.
   const totalS = (frames.length * (frame_duration_ms || 10)) / 1000
   const methodLabel =
-    method === 'integrated_gradients' ? 'Integrated Gradients' : method === 'occlusion' ? 'Occlusion' : method
+    method === 'integrated_gradients' ? 'Integrated Gradients' : method === 'occlusion' ? 'Occlusion' : pieces ? 'Piece scores' : method
 
   // Downsample to ~140 bars for a clean timeline of per-frame importance.
   const step = Math.max(1, Math.ceil(frames.length / 140))
@@ -51,7 +54,9 @@ function AttributionView({
   return (
     <div className="bg-gray-800 rounded-xl p-5 border border-gray-700 space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm font-medium text-gray-200">Why this verdict — moment-by-moment</p>
+        <p className="text-sm font-medium text-gray-200">
+          {pieces ? 'How AI-made each moment sounds' : 'Why this verdict — moment-by-moment'}
+        </p>
         <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-gray-900 border border-gray-700 text-gray-400">
           {methodLabel} · {frame_duration_ms || 10}ms frames
         </span>
@@ -68,7 +73,22 @@ function AttributionView({
       )}
 
       {/* plain-language interpretation */}
-      {strongest && (
+      {pieces && (
+        <p className="text-sm text-gray-400">
+          {strongest ? (
+            <>
+              It sounds most AI-made from{' '}
+              <span className="font-mono text-gray-200">
+                {strongest.start_s.toFixed(1)}s to {strongest.end_s.toFixed(1)}s
+              </span>
+              .
+            </>
+          ) : (
+            'No moment sounds clearly AI-made.'
+          )}
+        </p>
+      )}
+      {!pieces && strongest && (
         <p className="text-sm text-gray-400">
           The detector weighed the whole clip and leaned{' '}
           <span className={`font-semibold ${accentText}`}>{name.toUpperCase()}</span> most strongly on the audio
@@ -111,7 +131,7 @@ function AttributionView({
       {top.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-[11px] uppercase tracking-wider text-gray-500">
-            Most influential moments
+            {pieces ? 'Moments that sound AI-made' : 'Most influential moments'}
           </p>
           {top.map((s, i) => (
             <div key={i} className="flex items-center gap-3">
@@ -136,7 +156,9 @@ function AttributionView({
       <p className="text-[11px] text-gray-600">
         {methodLabel === 'Integrated Gradients'
           ? 'Integrated Gradients traces the verdict back through the model to each 10ms frame — taller/brighter and higher-ranked = more influence.'
-          : 'Occlusion silences each time window in turn and measures how much the verdict shifts — bigger shift = more influence.'}
+          : pieces
+            ? 'The detector scores pieces of 4 seconds, one every 2 seconds. From half the height, a moment counts as AI-made. Moments next to an AI part can light up too.'
+            : 'Occlusion silences each time window in turn and measures how much the verdict shifts — bigger shift = more influence.'}
       </p>
     </div>
   )

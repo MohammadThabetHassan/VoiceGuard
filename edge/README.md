@@ -6,6 +6,8 @@ runs on a Raspberry Pi (ARM, CPU-only) with **only** `onnxruntime` + `numpy` +
 front-end is reimplemented in pure NumPy and byte-matches the training pipeline
 (verified: max |diff| vs torchaudio = 0.001; ONNX vs PyTorch predictions agree).
 
+> The model file `dsfnet_tiny_int8.onnx` is not in the repository and is not available at the moment.
+
 ## What it does
 
 ```
